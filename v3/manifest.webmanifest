@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#131010",
-  "theme_color": "#131010",
+  "background_color": "#0d0a09",
+  "theme_color": "#0d0a09",
   "lang": "en",
   "categories": ["music", "education"],
   "icons": [
