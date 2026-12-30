@@ -28,4 +28,21 @@ for (let root = 0; root < 12; root++) for (const q of Object.keys(T.Q)) {
     if (fr.some(x => x !== null && (x < 0 || x > 15))) { bad++; console.log('FAIL off the neck', fr.join()); }
     const id = T.identify(m)[0]; if (!id) { bad++; console.log('FAIL unnamed', T.chordName({ root, q }), fr.join()); } });
 }
+// Triads: three different notes of the chord on the thin strings, under one hand, every inversion of a plain one.
+let threes = 0;
+for (let root = 0; root < 12; root++) for (const q of Object.keys(T.Q)) {
+  const v = S.triads({ root, q }), who = T.chordName({ root, q }) + ' triad', iv = T.Q[q].iv, say = (what, x) => { bad++; console.log('FAIL', who, what, x || ''); };
+  if (q === '5') { if (v.length) say('should not exist'); continue; }
+  if (v.length < (iv.length === 3 ? 3 : q === 'madd9' ? 1 : 2)) say('has few places', v.length);
+  if (new Set(v.map(x => x.fr.join())).size !== v.length) say('repeats');
+  if (iv.length === 3 && [0, 1, 2].some(i => !v.some(x => x.bass === i))) say('misses an inversion', v.map(x => x.bass).join());
+  v.forEach(({ fr, bass }) => { threes++; const m = S.midis(fr), got = m.map(x => T.pc(x - root)), f = fr.slice(3);
+    if (fr.slice(0, 3).some(x => x !== null) || m.length !== 3) say('off its strings', fr.join());
+    if (new Set(got).size !== 3 || !got.every(x => iv.includes(x))) say('wrong notes', fr.join());
+    if (iv.some(x => x === 3 || x === 4) && q !== 'm7b5' && !got.some(x => x === 3 || x === 4)) say('no third', fr.join());
+    if (Math.max(...f) - Math.min(...f) > 3 || Math.max(...f) > 14) say('out of reach', fr.join());
+    const low = T.pc(Math.min(...m) - root); if (bass === 'ninth' ? ![1, 2, 3].includes(low) : iv[bass] !== low) say('wrong name', `${bass} ${fr.join()}`); });
+}
+{ const f = q => S.triads({ root: 7, q }).map(x => x.fr.join()).join('|'); eq('G, G7, G6 and G9 all differ', new Set(['maj', '7', '6', '9'].map(f)).size, 4); }
+console.log(`${threes} triads`);
 console.log(`${shapes} shapes, ${bad} failures`); process.exit(bad ? 1 : 0);

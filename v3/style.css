@@ -173,6 +173,8 @@ h2 b { font-weight: 400; color: var(--home); }
 .seg [aria-pressed=true] { color: var(--ivory); }
 .seg i { position: absolute; inset: 3px 50% 3px 3px; border-radius: 19px; background: var(--button-on); box-shadow: var(--rim); transition: transform .45s var(--spring); }
 .seg.right i { transform: translateX(100%); }
+#triads[aria-pressed=true] { background: var(--ivory); color: #160a06; font-weight: 600; } #triads[hidden] { display: none; }
+#voicing { justify-content: space-between; } #voicing output { text-align: center; min-width: 52px; }
 #clear:empty { display: none; }
 #marking:empty { display: none; }
 #marking span { flex: 1; font-size: 16px; }
@@ -189,7 +191,7 @@ h2 b { font-weight: 400; color: var(--home); }
 .d.open { stroke-dasharray: 2.6 2.6; stroke: #6f93ff; stroke-width: 1.5; fill: #161320; }
 .d.home { fill: var(--home); } .d.chord { fill: var(--now); }
 .d.chord.home { stroke: var(--home); stroke-width: 3; }
-.d.mark { fill: var(--ivory); }
+.d.mark { fill: var(--ivory); } .rest { opacity: .42; }
 #board text:is(.home, .chord, .mark) { fill: #160a06; font-weight: 700; }
 .d.open.ink { fill: var(--ivory); stroke: var(--go); } #board text.open.ink { fill: #1a43c9; } .d.open.pale { fill: #15100e; }
 #board text.onkey { fill: #1c0a04; font-weight: 700; }
@@ -236,6 +238,7 @@ h2 b { font-weight: 400; color: var(--home); }
   .line { grid-area: line; max-width: min(46vw, 720px); } .more { grid-area: more; } .tools { grid-area: tools; } #board { grid-area: board; align-self: start; } #marking { grid-area: line / line / line / more; } #marking span { flex: none; font-size: 18px; } .use { flex: none; padding: 0 26px; }
   .empty:not(.marking) #deck { left: calc(50% - 260px); width: 520px; height: 62px; padding: 9px; border-radius: 31px; bottom: var(--low); grid-template-areas: "more more more"; }
 }
+@media (min-width: 1000px) and (max-width: 1380px) { #voicing span { display: none; } .seg button { min-width: 68px; } #triads { padding: 0 14px; } }
 @media (min-width: 1000px) and (max-width: 1240px) { #find { display: none; } .empty #find { display: block; } .tempo { display: none; } #answer { padding: 0 20px 0 28px; } #next { padding: 0 20px 0 18px; } .tries { padding-left: 50px !important; } }
 
 /* ═════ phone and tablet: the circle is the map, the deck is the sheet ═════ */
@@ -273,7 +276,7 @@ h2 b { font-weight: 400; color: var(--home); }
   #grab i { width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .34); }
   .line { height: 50px; margin-bottom: 10px; touch-action: pan-x; }
   #marking { height: 50px; margin-bottom: 10px; }
-  .tools { margin-top: 10px; justify-content: space-between; }
+  .tools { margin-top: 10px; justify-content: space-between; gap: 8px; } #voicing { margin-left: auto; }
   .more { margin-top: 12px; flex-wrap: wrap; } .more .field { flex: 1 0 100%; } #find { flex: 1; }
   .empty:not(.marking) #deck { left: max(12px, 50% - 260px); width: min(100% - 24px, 520px); height: 62px; bottom: calc(max(14px, env(safe-area-inset-bottom)) - var(--gap)); border-radius: 31px; padding: 9px; }
   .empty:not(.marking) .more { margin: 0; flex-wrap: nowrap; } .empty:not(.marking) .more .field { flex: 1 1 0; } .empty:not(.marking) #find { flex: none; }
@@ -307,7 +310,8 @@ h2 b { font-weight: 400; color: var(--home); }
   .tries div { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
   .tries button { flex: none; gap: 6px; padding: 0 12px; } .tries button b { font-size: 16px; }
 }
-@media (max-width: 380px) { h2 { font-size: 36px; } #flip { font-size: 13px; padding: 0 10px 0 9px; } #flip svg { margin-right: 1px; } #reason { font-size: 14px; } .seg button { min-width: 72px; } }
+@media (max-width: 480px) { .seg button { min-width: 66px; } #triads { padding: 0 13px; } #voicing span { display: none; } }
+@media (max-width: 380px) { h2 { font-size: 36px; } #flip { font-size: 13px; padding: 0 10px 0 9px; } #flip svg { margin-right: 1px; } #reason { font-size: 14px; } .seg button { min-width: 60px; font-size: 14px; } #triads { padding: 0 10px; font-size: 14px; } #voicing { font-size: 14px; } #voicing button { width: 36px; } #voicing output { min-width: 48px; } }
 /* a phone lying down: circle on one side, answer on the other */
 @media (max-height: 599.9px) and (min-width: 600px) {
   :root { --w: min(var(--tall) - 102px, 48vw); }

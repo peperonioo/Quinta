@@ -53,7 +53,28 @@ const Shapes = (() => {
       .sort((a, b) => Math.max(...a) - Math.max(...b)).forEach(add);
     return out;
   }
+  // Triads: three notes on the three thin strings, climbing the neck by inversions, as in V6.
+  // A bigger chord keeps the notes that name it (root, third and its colour; ninths go without
+  // root), so G7, G6 and G never look alike. Where the colour sits right beside the root few
+  // hands reach both, so there is a second way: the fifth instead of the root (Em over Cmaj7).
+  const CORE = { '7': [0,4,10], maj7: [0,4,11, 4,7,11], m7: [0,3,10, 3,7,10], m7b5: [0,6,10], dim7: [0,3,9], mM7: [0,3,11, 3,7,11], '6': [0,4,9], m6: [0,3,9], '9': [4,10,2], maj9: [4,11,2], m9: [3,10,2],
+    add9: [0,4,2, 4,7,2], madd9: [0,3,2, 3,7,2], '69': [4,9,2], '7sus4': [0,5,10], aug7: [4,8,10], '7b9': [4,10,1], '7#9': [4,10,3] };
+  const TOP = 14;                                   // the neck on a phone still fits this many frets
+  function triads(ch) {
+    const iv = Theory.Q[ch.q].iv, core = CORE[ch.q] || iv, out = [];
+    for (let i = 0; i + 3 <= core.length; i += 3) { // a power chord has no third, so no triad
+      const set = core.slice(i, i + 3), step = (s, f) => Theory.pc(OPEN[s] + f - ch.root);
+      const on = s => [...Array(TOP + 1).keys()].filter(f => set.includes(step(s, f)));
+      for (const g of on(3)) for (const b of on(4)) for (const e of on(5)) {
+        const low = step(3, g);
+        if (new Set([low, step(4, b), step(5, e)]).size < 3 || Math.max(g, b, e) - Math.min(g, b, e) > 3) continue;
+        out.push({ fr: [X, X, X, g, b, e], at: Math.min(g, b, e) + (g + b + e) / 100, bass: iv.indexOf(low) > 2 && low < 4 ? 'ninth' : iv.indexOf(low) });
+      }
+    }
+    out.sort((a, b) => a.at - b.at);
+    return out.slice(0, 4);
+  }
   const midis = fr => fr.map((f, s) => (f === X ? null : OPEN[s] + f)).filter(n => n !== null);
-  return { OPEN, voicings, midis, MOVE };
+  return { OPEN, voicings, triads, midis, MOVE };
 })();
 if (typeof module !== 'undefined') module.exports = Shapes;

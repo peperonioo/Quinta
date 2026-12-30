@@ -5,7 +5,7 @@
   const STORE = 'quinta3', MAX = 12;
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), DESK = matchMedia('(min-width: 1000px) and (min-height: 600px)');
 
-  const st = Object.assign({ chords: [], sel: -1, pin: null, inst: 'guitar', latin: false, bpm: 92, shape: 0 }, load());
+  const st = Object.assign({ chords: [], sel: -1, pin: null, inst: 'guitar', latin: false, bpm: 92, shape: 0, triads: false }, load());
   let ans = null, playing = false, marks = null, undo = null, wrong = false, open = false;
 
   function load() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }
@@ -205,8 +205,12 @@
   }
 
   const el = (tag, a) => `<${tag} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`;
+  const BASS = { 0: 'Root<span> position</span>', 1: '1st inv<span>ersion</span>', 2: '2nd inv<span>ersion</span>', 3: '3rd inv<span>ersion</span>', ninth: '9th<span> in the</span> bass' };
   function voicings(ch) {
-    if (st.inst === 'guitar') return Shapes.voicings(ch).map(fr => ({ fr, midis: Shapes.midis(fr) }));
+    if (st.inst === 'guitar') {
+      const three = st.triads ? Shapes.triads(ch) : [];
+      return (three.length ? three : Shapes.voicings(ch).map(fr => ({ fr }))).map(v => ({ ...v, midis: Shapes.midis(v.fr) }));
+    }
     // Everything stays between C3 and B4, so the phone keyboard never has to scroll or jump.
     const iv = T.Q[ch.q].iv, low = 48 + ch.root;
     return [...Array(Math.min(iv.length, 4)).keys()].map(inv => {
@@ -235,7 +239,7 @@
     const v = c && !marks ? voice(c) : null, spelled = c ? new Map(T.tones(c, ans).map(t => [t.pc, t.name])) : new Map();
     let s = '', H;
     if (st.inst === 'guitar') {
-      const frets = wide ? 15 : 12, nut = wide ? 48 : 29, gap = wide ? 25 : high() < 790 ? 20 : 24, top = gap / 2 + 1, neck = gap * 6 + 2;
+      const frets = wide ? 15 : Math.max(12, ...(v ? v.fr : [])), nut = wide ? 48 : 29, gap = wide ? 25 : high() < 790 ? 20 : 24, top = gap / 2 + 1, neck = gap * 6 + 2;
       H = neck + (wide || high() >= 700 ? 16 : 1);      // no room for fret numbers on the shortest phones
       const ws = [...Array(frets).keys()].map(i => 2 ** (-i / (wide ? 22 : 60))), sum = ws.reduce((a, x) => a + x), x = [nut];
       ws.forEach(w => x.push(x.at(-1) + w / sum * (W - nut)));
@@ -252,11 +256,12 @@
         const used = v.fr.filter(f => f !== null), low = Math.min(...used), at = v.fr.map((f, i) => (f === low ? i : -1)).filter(i => i >= 0);
         if (low > 0 && at.length > 2) s += el('line', { x1: mid(low), x2: mid(low), y1: y(at[0]), y2: y(at.at(-1)), class: 'barre', 'stroke-width': r * .95 });
       }
+      const three = v && v.bass !== undefined;           // triads live on the thin strings: the rest steps back
       for (let str = 0; str < 6; str++) for (let f = 0; f <= frets; f++) {
         const m = Shapes.OPEN[str] + f, p = T.pc(m), n = map.get(p);
         if (marks && marks[str] === f) s += dot(mid(f), y(str), r, N(plain(p)), 'mark');
         else if (v && v.fr[str] === f) s += dot(mid(f), y(str), r, N(spelled.get(p) || plain(p)), p === ans.tonic ? 'chord home' : 'chord');
-        else if (n) s += dot(mid(f), y(str), r - 1.2, N(n.name), n.on);
+        else if (n) s += three && str < 3 ? `<g class="rest">${dot(mid(f), y(str), r - 1.2, N(n.name), n.on)}</g>` : dot(mid(f), y(str), r - 1.2, N(n.name), n.on);
         s += `<rect class="tap" tabindex="${marks ? 0 : -1}" role="button" aria-label="String ${6 - str}, fret ${f}" data-act="fret" data-s="${str}" data-f="${f}" x="${f ? x[f - 1] : 0}" y="${y(str) - gap / 2}" width="${f ? x[f] - x[f - 1] : nut}" height="${gap}"/>`;
       }
     } else {
@@ -280,9 +285,11 @@
 
     document.querySelectorAll('[data-act=inst]').forEach(e => e.setAttribute('aria-pressed', e.dataset.v === st.inst));
     document.querySelector('.seg').classList.toggle('right', st.inst === 'piano');
+    $('triads').hidden = !!marks || st.inst !== 'guitar'; $('triads').setAttribute('aria-pressed', st.triads);
     const total = c ? voicings(c).length : 0, idx = total ? ((st.shape % total) + total) % total + 1 : 0;
     const chev = d => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`;
-    $('voicing').innerHTML = marks || total < 2 ? '' : `<button type="button" data-act="shape" data-d="-1" aria-label="Previous shape">${chev('M10 3L5 8l5 5')}</button><output>${st.inst === 'guitar' ? 'Shape' : 'Voicing'} ${idx} of ${total}</output><button type="button" data-act="shape" data-d="1" aria-label="Next shape">${chev('M6 3l5 5-5 5')}</button>`;
+    const says = v && v.bass !== undefined ? BASS[v.bass] : `${st.inst === 'guitar' ? '<span>Shape </span>' : 'Voicing '}${idx} of ${total}`;
+    $('voicing').innerHTML = marks || total < 2 ? '' : `<button type="button" data-act="shape" data-d="-1" aria-label="Previous shape">${chev('M10 3L5 8l5 5')}</button><output>${says}</output><button type="button" data-act="shape" data-d="1" aria-label="Next shape">${chev('M6 3l5 5-5 5')}</button>`;
     if (marks) {
       const m = marked(), id = T.identify(m)[0];
       $('marking').innerHTML = (id ? `<button type="button" class="use" data-act="use">Use ${name(id, null)}${id.bass !== id.root ? '/' + N(plain(id.bass)) : ''}</button>` : `<span>${m.length > 1 ? 'No chord by that name yet.' : st.inst === 'guitar' ? 'Mark the notes you are holding.' : 'Mark the keys you are playing.'}</span>`) + '<button type="button" class="soft" data-act="unmark">Cancel</button>';
@@ -425,6 +432,7 @@
     try(d) { st.chords = d.v.split(' ').map(T.parse); st.sel = 0; st.pin = null; st.shape = 0; render(); play(); },
     note(d) { Sound.chord(st.inst, [60 + +d.pc], undefined, 1.2); },
     inst(d) { st.inst = d.v; st.shape = 0; if (marks) marks = blank(); tick(8); render(); if (cur() && !marks) hear(cur()); },
+    triads() { st.triads = !st.triads; st.shape = 0; tick(8); drawBoard(); save(); if (cur()) hear(cur()); },
     shape(d) { st.shape += +d.d; drawBoard(); save(); hear(cur()); },
     mark() { stop(); marks = blank(); open = false; render(); },
     unmark() { marks = null; render(); },
