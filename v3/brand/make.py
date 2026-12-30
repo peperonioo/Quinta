@@ -7,7 +7,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-CREAM, INK, NOW = '#f6eddf', '#131010', '#f5573b'
+CREAM, INK, NOW, GO = '#f8edda', '#0d0a09', '#ff4b2b', '#2154f5'
 
 def pt(r, d):
     a = math.radians(d - 90); return f'{50 + r * math.cos(a):.2f} {50 + r * math.sin(a):.2f}'
@@ -31,13 +31,11 @@ def word(ink, lit):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {x + 1:.0f} 116"><title>Quinta</title>'
             f'<g transform="translate(-9.4 -5.6) scale(1.22)">{mark(ink, lit)}</g><path d="{"".join(out)}" fill="{ink}"/></svg>\n')
 
-# The icon is the app seen from above: the black record with the light behind it. The lit
-# cell falls on the cobalt side, where it reads best.
-LIGHT = '''<defs><radialGradient id="r" gradientUnits="userSpaceOnUse" cx="130" cy="90" r="800"><stop offset="0" stop-color="#ff6549"/><stop offset=".35" stop-color="#d93d22"/><stop offset=".8" stop-color="#5a190d" stop-opacity=".5"/><stop offset="1" stop-color="#131010" stop-opacity="0"/></radialGradient><radialGradient id="b" gradientUnits="userSpaceOnUse" cx="930" cy="960" r="760"><stop offset="0" stop-color="#4a7dff"/><stop offset=".38" stop-color="#2f63ee"/><stop offset=".82" stop-color="#132a6b" stop-opacity=".5"/><stop offset="1" stop-color="#131010" stop-opacity="0"/></radialGradient><radialGradient id="d" cx=".5" cy=".36" r=".68"><stop offset="0" stop-color="#2a2326"/><stop offset=".6" stop-color="#151113"/><stop offset="1" stop-color="#0c0a0b"/></radialGradient><linearGradient id="e" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".34"/></linearGradient></defs>'''
-def icon(disc=424, k=6.5):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">{LIGHT}<rect width="1024" height="1024" fill="{INK}"/>'
-            f'<rect width="1024" height="1024" fill="url(#r)"/><rect width="1024" height="1024" fill="url(#b)"/><circle cx="512" cy="512" r="{disc}" fill="url(#d)" stroke="url(#e)" stroke-width="5"/>'
-            f'<g transform="translate({512 - 51.5 * k:.1f} {512 - 51.5 * k:.1f}) scale({k})">{mark(CREAM, "#ff6549")}</g></svg>\n')
+# The icon is the mark, as large as it goes, on solid cobalt: the red piece on the blue
+# field is Nu Amor's old pair, and the Q still reads at 29 pixels.
+def icon(k=9.2):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="{GO}"/>'
+            f'<g transform="translate({512 - 52 * k:.1f} {512 - 52 * k:.1f}) scale({k})">{mark(CREAM, NOW)}</g></svg>\n')
 
 def write(path, text):
     with open(os.path.join(ROOT, path), 'w') as f: f.write(text)
@@ -46,8 +44,8 @@ box = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 92 92">'
 write('brand/mark.svg', box + mark(CREAM, NOW) + '</svg>\n'); write('brand/mark-ink.svg', box + mark(INK, NOW) + '</svg>\n')
 write('brand/mark-one-colour.svg', box + mark(INK, INK) + '</svg>\n')
 write('brand/wordmark.svg', word(CREAM, NOW)); write('brand/wordmark-ink.svg', word(INK, NOW))
-write('brand/icon.svg', icon()); write('brand/icon-maskable.svg', icon(372, 5.7))
-write('icons/icon.svg', re.sub(r'<rect width="1024" height="1024" fill="#131010"/>', '<clipPath id="c"><rect width="1024" height="1024" rx="230"/></clipPath><g clip-path="url(#c)"><rect width="1024" height="1024" fill="#131010"/>', icon(448, 7.2)).replace('</svg>', '</g></svg>'))
+write('brand/icon.svg', icon()); write('brand/icon-maskable.svg', icon(7))
+write('icons/icon.svg', icon().replace('height="1024" fill', 'height="1024" rx="230" fill'))
 p = os.path.join(ROOT, 'index.html'); html = open(p).read()
 html = re.sub(r'<!-- mark -->(<svg.*?</svg>)?', lambda m: '<!-- mark --><svg viewBox="8 8 84 84">' + mark('currentColor', 'var(--now)') + '</svg>', html, flags=re.S)
 open(p, 'w').write(html)

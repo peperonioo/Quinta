@@ -15,7 +15,7 @@ fs.mkdirSync(path.join(here, '../start'), { recursive: true });
 let links = '';
 for (const [w, h, d] of PHONES) {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: d }), f = `start/${w}x${h}@${d}.png`;
-  await p.setContent(`<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#131010}svg{width:92px}</style>${svg('mark.svg')}`);
+  await p.setContent(`<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0d0a09}svg{width:92px}</style>${svg('mark.svg')}`);
   await p.screenshot({ path: path.join(here, '..', f) }); await p.close();
   links += `<link rel="apple-touch-startup-image" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${d}) and (orientation: portrait)" href="${f}">\n`;
 }

@@ -73,22 +73,11 @@
   function buildWheel() {
     const both = fn => [0, 1].map(ring => range.map(p => fn(ring, p)).join('')).join('');
     const lines = range.map(p => `<path d="M${pt(R[2], p * 30 - 15)}L${pt(R[0], p * 30 - 15)}"/>`).join('');
-    $('wheel').innerHTML = `<defs>
-        <radialGradient id="g-disc" gradientUnits="userSpaceOnUse" cx="500" cy="380" r="640"><stop offset=".3" stop-color="#1b1518"/><stop offset="1" stop-color="#070608"/></radialGradient>
-        <radialGradient id="g-hub" gradientUnits="userSpaceOnUse" cx="500" cy="330" r="330"><stop offset="0" stop-color="#231b1e"/><stop offset=".6" stop-color="#0e0b0d"/><stop offset="1" stop-color="#070607"/></radialGradient>
-        <linearGradient id="g-rim" gradientUnits="userSpaceOnUse" x1="180" y1="60" x2="820" y2="940"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
-        <linearGradient id="g-glass" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="850" y2="1000"><stop offset="0" stop-color="#a8c0ff" stop-opacity=".36"/><stop offset=".5" stop-color="#5c88ff" stop-opacity=".2"/><stop offset="1" stop-color="#dcb3f2" stop-opacity=".22"/></linearGradient>
-        <linearGradient id="g-edge" gradientUnits="userSpaceOnUse" x1="120" y1="40" x2="880" y2="960"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="#c3d3ff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset=".74" stop-color="#dcb3f2" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
-        <radialGradient id="g-on" gradientUnits="userSpaceOnUse" cx="500" cy="500" r="490"><stop offset=".5" stop-color="#d63a20"/><stop offset="1" stop-color="#ff6549"/></radialGradient>
-        <filter id="f-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="26"/></filter>
-      </defs>
-      <circle cx="500" cy="500" r="496" fill="url(#g-disc)"/><g class="lines">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
-      <circle cx="500" cy="500" r="495" fill="none" stroke="url(#g-rim)" stroke-width="2.5"/>
-      <g id="w-was"></g>
-      <g id="w-lens"><path class="shade"/><path class="glass"/><path class="bevel"/></g>
-      <g id="w-on"></g><path id="w-edge"/>
+    $('wheel').innerHTML = `<circle id="w-cold" cx="500" cy="500" r="497"/><circle id="w-warm" cx="500" cy="500" r="497"/><circle class="plate" cx="500" cy="500" r="498"/>
+      <path id="w-lens"/><g class="lines">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
+      <g id="w-home"></g><g id="w-on"></g><g id="w-was"></g>
       <g id="w-names">${both((ring, p) => { const [x, y] = pt(ring ? 307 : 428, p * 30).split(' '); return `<g class="${ring ? 'm' : 'M'}" transform="translate(${x} ${y})"><g><text class="nm"></text><text class="nu" y="${ring ? -24 : -28}"></text></g></g>`; })}</g>
-      <circle cx="500" cy="500" r="${R[3]}" fill="url(#g-hub)" stroke="url(#g-rim)" stroke-width="2.5"/>
+      <circle cx="500" cy="500" r="${R[2] - 3}" id="w-hub-plate"/>
       <g id="w-hub"></g>
       ${both((ring, p) => `<path class="hit" tabindex="0" role="button" data-act="cell" data-ring="${ring}" data-p="${p}" d="${sector(R[ring + 1], R[ring], p * 30 - 15, p * 30 + 15)}"/>`)}`;
     $('w-names').querySelectorAll(':scope > g').forEach((g, i) => cells.push({ ring: +(i > 11), p: i % 12, g, nm: g.querySelector('.nm'), nu: g.querySelector('.nu'), hit: $('wheel').querySelectorAll('.hit')[i] }));
@@ -99,8 +88,7 @@
   const lens = { a: 0, b: 0, tooth: 0, r: R[2] + 3 }, vel = { a: 0, b: 0, tooth: 0, r: 0 }, aim = { ...lens };
   let shown = false, lensRaf = 0, lensLast = 0, ahead = 'b';
   function paintLens() {
-    const d = lensPath(lens);
-    for (const e of [...$('w-lens').children, $('w-edge')]) e.setAttribute('d', d);
+    $('w-lens').setAttribute('d', lensPath(lens));
   }
   function moveLens(now) {
     let dt = Math.min(.04, (now - lensLast) / 1000), rest = true; lensLast = now;
@@ -129,9 +117,13 @@
   function drawWheel() {
     aimLens();
     const seat = ch => { const f = T.family(ch.q); return f === 'min' || f === 'dim' ? `1,${T.posMin(ch.root)}` : `0,${T.posMaj(ch.root)}`; };
-    const c = cur(), now = c && seat(c), at = id => { const [r, p] = id.split(',').map(Number); return [R[r + 1] + 7, R[r] - 7, p * 30 - 14.1 + r * .3, p * 30 + 14.1 - r * .3]; };
-    $('w-was').innerHTML = uniq(st.chords.map(seat)).filter(id => id !== now).map(id => `<path d="${soft(...at(id), 20)}"/>`).join('');
-    $('w-on').innerHTML = now ? `<path class="halo" d="${soft(...at(now), 20)}"/><path class="lit" d="${soft(...at(now), 20)}"/>` : '';
+    const c = cur(), now = c && seat(c), house = ans && (ans.minor ? `1,${T.posMin(ans.tonic)}` : `0,${T.posMaj(ans.tonic)}`);
+    $('w-was').innerHTML = uniq(st.chords.map(seat)).filter(id => id !== now).map(id => { const [ring, p] = id.split(',').map(Number), r = R[ring] - 11, w = 9; return `<path class="${id === house ? 'home' : ''}" d="M${pt(r, p * 30 - w)}A${r} ${r} 0 0 1 ${pt(r, p * 30 + w)}"/>`; }).join('');
+    // The lit cell is the one in the logo: it stands one step out of the record.
+    const block = (id, out = 0) => { const [ring, p] = id.split(',').map(Number); return soft(R[ring + 1] - 3, (ring ? R[1] + 3 : 500) + out, p * 30 - 15.4, p * 30 + 15.4, 20); };
+    $('w-home').innerHTML = house && house !== now ? `<path d="${block(house)}"/>` : '';
+    $('w-on').innerHTML = now ? `<path class="${now === house ? 'home' : ''}" d="${block(now, now[0] === '0' ? 22 : 6)}"/>` : '';
+    const used = new Set(st.chords.map(seat));
     const inKey = (p, k) => { const d = T.pc(p - k); return d < 2 || d === 11; };
     cells.forEach(({ ring, p, g, nm, nu, hit }) => {
       const tooth = isTooth(ring, p), near = ans && !(ans.blues && ring) && (inKey(p, ans.k) || tooth), root = T.readNote((ring ? T.MIN : T.MAJ)[p]).pc;
@@ -139,7 +131,7 @@
       const label = N(near ? T.rootName(ch, ans) : (ring ? T.MIN : T.MAJ)[p]) + (tooth || dimNow ? '°' : ring ? 'm' : '');
       nm.textContent = label; nu.textContent = near ? T.numeral(ch, ans) + (ans.blues ? '7' : '') : '';
       nm.style.fontSize = `${(ring ? 46 : 60) * Math.min(1, (st.latin ? (ring ? 2.8 : 2.2) : ring ? 3.4 : 2.6) / label.length)}px`;
-      g.classList.toggle('near', !!near); g.classList.toggle('now', id === now);
+      g.classList.toggle('near', !!near); g.classList.toggle('now', id === now); g.classList.toggle('house', id === house); g.classList.toggle('used', used.has(id));
       g.classList.toggle('maybe', !!ans && !near && ans.windows.some(k => inKey(p, k)));
       hit.setAttribute('aria-label', `${label.replace(/m$|°$/, '')} ${tooth ? 'diminished' : mode(ring)}`);
     });
@@ -240,18 +232,17 @@
       const ws = [...Array(frets).keys()].map(i => 2 ** (-i / (wide ? 22 : 60))), sum = ws.reduce((a, x) => a + x), x = [nut];
       ws.forEach(w => x.push(x.at(-1) + w / sum * (W - nut)));
       const mid = f => (f ? (x[f - 1] + x[f]) / 2 : nut / 2 - 2), y = str => top + (5 - str) * gap, r = Math.min(gap / 2 - 1.2, (x[frets] - x[frets - 1]) / 2 - 1.2, 12);
-      s += `<defs><linearGradient id="b-wood" x2="0" y2="1"><stop offset="0" stop-color="#2e2320"/><stop offset=".5" stop-color="#1e1614"/><stop offset="1" stop-color="#130d0c"/></linearGradient><linearGradient id="b-fret" x2="1" y2="0"><stop offset="0" stop-color="#6d6058"/><stop offset=".5" stop-color="#d8cabb"/><stop offset="1" stop-color="#5b4f48"/></linearGradient></defs>`;
-      s += el('rect', { x: nut, y: 0, width: W - nut, height: neck, rx: 5, fill: 'url(#b-wood)' });
+      s += el('rect', { x: nut, y: 0, width: W - nut, height: neck, rx: 5, class: 'wood' });
       [3, 5, 7, 9, 12, 15].filter(f => f <= frets).forEach(f => {
-        (f === 12 ? [1.5, 4.5] : [3]).forEach(k => { s += el('circle', { cx: mid(f), cy: k * gap + 1, r: wide ? 5 : 4, fill: '#d9c7ae', opacity: .3 }); });
+        (f === 12 ? [1.5, 4.5] : [3]).forEach(k => { s += el('circle', { cx: mid(f), cy: k * gap + 1, r: wide ? 5 : 4, class: 'inlay' }); });
         if (H > neck + 9) s += `<text class="fretno" x="${mid(f)}" y="${H - 5}">${f}</text>`;
       });
-      for (let f = 1; f <= frets; f++) s += el('rect', { x: x[f] - 1, y: 0, width: 2, height: neck, fill: 'url(#b-fret)', opacity: .62 });
-      s += el('rect', { x: nut - 5, y: 0, width: 5, height: neck, rx: 1.5, fill: '#efe5d6' });
-      for (let str = 0; str < 6; str++) { const w = 2.6 - str * .34; s += el('rect', { x: 0, y: y(str) - w / 2, width: W, height: w, fill: str < 3 ? '#b88f63' : '#cfc8bf', opacity: .72 }); }
+      for (let f = 1; f <= frets; f++) s += el('rect', { x: x[f] - 1, y: 0, width: 2, height: neck, class: 'fret' });
+      s += el('rect', { x: nut - 5, y: 0, width: 5, height: neck, rx: 1.5, class: 'nut' });
+      for (let str = 0; str < 6; str++) { const w = 2.6 - str * .34; s += el('rect', { x: 0, y: y(str) - w / 2, width: W, height: w, class: str < 3 ? 'string' : 'string plain' }); }
       if (v) {
         const used = v.fr.filter(f => f !== null), low = Math.min(...used), at = v.fr.map((f, i) => (f === low ? i : -1)).filter(i => i >= 0);
-        if (low > 0 && at.length > 2) s += el('line', { x1: mid(low), x2: mid(low), y1: y(at[0]), y2: y(at.at(-1)), stroke: '#f5573b', 'stroke-width': r * .95, 'stroke-linecap': 'round', opacity: .8 });
+        if (low > 0 && at.length > 2) s += el('line', { x1: mid(low), x2: mid(low), y1: y(at[0]), y2: y(at.at(-1)), class: 'barre', 'stroke-width': r * .95 });
       }
       for (let str = 0; str < 6; str++) for (let f = 0; f <= frets; f++) {
         const m = Shapes.OPEN[str] + f, p = T.pc(m), n = map.get(p);
@@ -264,12 +255,11 @@
       const from = wide ? 36 : 48, to = wide ? 83 : 71, white = [0, 2, 4, 5, 7, 9, 11], keys = []; H = wide ? 168 : high() < 790 ? 136 : 158;
       for (let m = from; m <= to; m++) keys.push(m);
       const w = W / keys.filter(m => white.includes(m % 12)).length, on = new Set(v ? v.midis : []), dark = [];
-      s += '<defs><linearGradient id="k-w" x2="0" y2="1"><stop offset="0" stop-color="#d9d2c8"/><stop offset=".25" stop-color="#f6f1ea"/><stop offset="1" stop-color="#fffdf9"/></linearGradient><linearGradient id="k-b" x2="0" y2="1"><stop offset="0" stop-color="#3a3236"/><stop offset=".85" stop-color="#17120f"/><stop offset="1" stop-color="#2a2326"/></linearGradient><linearGradient id="k-on" x2="0" y2="1"><stop offset="0" stop-color="#e2441f"/><stop offset="1" stop-color="#ff7a55"/></linearGradient></defs>';
       const paint = (m, x, ww, h, isWhite) => {
         const p = T.pc(m), n = map.get(p), hit = marks ? marks.includes(m) : on.has(m), r = Math.min(ww / 2 - 1.5, 13), cy = h - r - 7, label = N(hit ? (!marks && spelled.get(p)) || plain(p) : n ? n.name : '');
-        s += el('rect', { x: x + (isWhite ? .7 : 0), y: -8, width: ww - (isWhite ? 1.4 : 0), height: h + 8, rx: isWhite ? 6 : 4, fill: hit ? 'url(#k-on)' : `url(#k-${isWhite ? 'w' : 'b'})` });
+        s += el('rect', { x: x + (isWhite ? .7 : 0), y: -8, width: ww - (isWhite ? 1.4 : 0), height: h + 8, rx: isWhite ? 6 : 4, class: hit ? 'key-on' : isWhite ? 'key-w' : 'key-b' });
         if (hit) s += word(x + ww / 2, cy, r * 1.15, label, 'onkey');
-        else if (n) s += n.on === 'scale' ? word(x + ww / 2, cy, r * 1.05, label, isWhite ? 'ink' : 'pale') : dot(x + ww / 2, cy, r - .5, label, `${n.on} ${isWhite ? 'ink' : 'pale'}`);
+        else if (n) s += dot(x + ww / 2, cy, r - .5, label, `${n.on} ${isWhite ? 'ink' : 'pale'}`);
         s += `<rect class="tap" tabindex="${marks ? 0 : -1}" role="button" aria-label="${N(plain(p))}" data-act="pkey" data-m="${m}" x="${x}" y="0" width="${ww}" height="${h}"/>`;
       };
       let i = 0;
