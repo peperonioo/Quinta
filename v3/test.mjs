@@ -91,16 +91,18 @@ async function songs(touch) {
 
 async function sizes() {
   const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 };
-  await Promise.all([[1920, 1080], [1440, 820], [1280, 720], [1024, 768], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog].map(async state => {
+  await Promise.all([[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog].map(async state => {
     const who = `${w}×${h} ${state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
     const r = await p.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, d = box('#deck'), over = [];
       for (const s of ['.disc', '#next', '#headline', '#notes']) { const b = box(s); if (b && b.height && b.bottom > d.top + 1 && b.right > d.left && b.left < d.right) over.push(s); if (b && (b.top < 0 || b.left < -1 || b.right > innerWidth + 1)) over.push(s + ' off screen'); }
       const b = box('#board'), n = document.querySelector('.disc').getBoundingClientRect(), t = box('#headline');
       if (t && innerWidth < 600 && t.bottom > n.top) over.push('title on circle');
-      return { over, side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null };
+      return { over, side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
     });
     check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side);
+    if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 60, Math.round(r.low) + 'px');
+    if (!state && !touch && w >= 600) check(who, 'the Dock does not cover the field', r.under >= 72, Math.round(r.under) + 'px');
     if (state && h >= 660) check(who, 'neck in view without pulling', r.neck === true);
     await p.context().close();
   })));
