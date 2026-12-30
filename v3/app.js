@@ -157,6 +157,14 @@
   const MAJQ = [['maj', 'maj'], ['7', '7'], ['maj7', 'maj7'], ['add9', 'add9'], ['sus4', 'sus4'], ['sus2', 'sus2']];
   const MINQ = [['min', 'min'], ['m7', 'm7'], ['m9', 'm9'], ['m6', 'm6'], ['m7b5', 'm7♭5'], ['dim', 'dim']];
   const TRIES = ['Am F C G', 'Dm7 G7 Cmaj7', 'A7 D7 E7'];
+  // One line is all a phone can spare. Away from Apple the typeface is wider: the sentence gets smaller, the neck stays.
+  function fitReason() {
+    const r = $('reason'); r.style.fontSize = r.style.whiteSpace = ''; if (!ans || innerWidth >= 600) return;
+    r.style.whiteSpace = 'nowrap'; const by = r.clientWidth / r.scrollWidth;
+    if (by < 1) r.style.fontSize = `${Math.max(12.5, Math.floor(parseFloat(getComputedStyle(r).fontSize) * by * 10) / 10)}px`;
+    if (r.scrollWidth > r.clientWidth) r.style.whiteSpace = '';
+  }
+  document.fonts?.addEventListener?.('loadingdone', () => { fitReason(); measure(); });
   function drawAnswer() {
     const s = speak(), c = cur();
     if ($('headline').innerHTML !== s.head) $('headline').innerHTML = s.head;
@@ -164,6 +172,7 @@
     // the same seven notes from the other home: always one tap away, and one tap back
     const flip = $('flip'); flip.hidden = !ans || ans.blues;
     if (!flip.hidden) { const other = keyName(ans.k, !ans.minor); flip.dataset.k = ans.k; flip.dataset.m = +!ans.minor; flip.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h11M10.8 2.3 13.5 5l-2.7 2.7M13.5 11h-11M5.2 8.3 2.5 11l2.7 2.7"/></svg><span>See it from</span> ${other}`; flip.setAttribute('aria-label', `See it from ${other}`); }
+    fitReason();
     const tone = c ? new Set(T.pcs(c)) : new Set();
     $('notes').innerHTML = ans ? T.scaleOver(c, ans).sort((a, b) => T.pc(a.pc - ans.tonic) - T.pc(b.pc - ans.tonic)).map(n => {
       const was = n.bent && ans.notes.find(o => o.letter === n.letter);
@@ -519,7 +528,7 @@
     else if (/^[a-gA-GsSlLrRmM]$/.test(e.key) && e.target === body) typed.focus({ preventScroll: true });
   });
   let sized = 0;                            // Safari's bars come and go: the neck is drawn for the height there is
-  addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { if (typing || document.activeElement?.matches('input:not([type=checkbox])')) return; drawBoard(); measure(); Light.fit(); }); });
+  addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { if (typing || document.activeElement?.matches('input:not([type=checkbox])')) return; fitReason(); drawBoard(); measure(); Light.fit(); }); });
 
   buildWheel(); if (!fromLink()) render(); Light.fit();
   addEventListener('hashchange', fromLink);

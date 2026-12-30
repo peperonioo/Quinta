@@ -244,7 +244,7 @@ h2 b { font-weight: 400; color: var(--home); }
   header { inset: var(--top) 14px auto; }
   #answer { width: min(100%, 580px); padding: 0 18px; }
   #answer > div:first-child { min-height: 66px; padding-right: 48px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; column-gap: 12px; }
-  #reason { grid-area: 2 / 1 / auto / -1; } .empty h2 { grid-column: 1 / -1; }
+  #reason { grid-area: 2 / 1 / auto / -1; } body:not(.empty) #reason { margin-right: -48px; } .latin:not(.empty) h2 { font-size: min(36px, 8.7vw); } .empty h2 { grid-column: 1 / -1; }
   #flip { justify-self: start; height: 36px; padding: 0 12px 0 10px; font-size: 14px; position: relative; } #flip span { display: none; }
   #flip::after { content: ''; position: absolute; inset: -4px 0; }
   /* one line, so the circle is already where it will be after the first tap */
@@ -304,7 +304,7 @@ h2 b { font-weight: 400; color: var(--home); }
   .tries div { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
   .tries button { flex: none; gap: 6px; padding: 0 12px; } .tries button b { font-size: 16px; }
 }
-@media (max-width: 380px) { h2 { font-size: 36px; } #reason { font-size: 14px; } .seg button { min-width: 72px; } }
+@media (max-width: 380px) { h2 { font-size: 36px; } #flip { font-size: 13px; padding: 0 10px 0 9px; } #flip svg { margin-right: 1px; } #reason { font-size: 14px; } .seg button { min-width: 72px; } }
 /* a phone lying down: circle on one side, answer on the other */
 @media (max-height: 599.9px) and (min-width: 600px) {
   :root { --w: min(var(--tall) - 102px, 48vw); }

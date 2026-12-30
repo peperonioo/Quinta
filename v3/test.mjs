@@ -32,14 +32,14 @@ async function open(w, h, { touch = false, state, songs, url = URL3, ctx } = {})
 function hands(p, touch, who) {
   const at = async (x, y) => { touch ? await p.touchscreen.tap(x, y) : await p.mouse.click(x, y); await p.waitForTimeout(90); };
   const tap = async s => {                 // a tap only counts if nothing covers the control
-    const b = await p.locator(s).first().boundingBox(); if (!b) throw Error(`${who}: not on screen: ${s}`);
+    await p.locator(s).first().waitFor({ timeout: 5000 }).catch(() => {}); const b = await p.locator(s).first().boundingBox(); if (!b) throw Error(`${who}: not on screen: ${s}`);
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     check(who, `nothing covers ${s}`, await p.evaluate(([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!e && (!!e.closest(s) || !!document.querySelector(s)?.contains(e)); }, [x, y, s]));
     await at(x, y);
   };
   const cell = async (ring, pos) => { await at(...await p.evaluate(([r, k]) => { const b = document.getElementById('wheel').getBoundingClientRect(), R = r ? 307 : 428, a = (k * 30 - 90) * Math.PI / 180; return [b.left + (500 + R * Math.cos(a)) / 1000 * b.width, b.top + (500 + R * Math.sin(a)) / 1000 * b.width]; }, [ring, pos])); await p.waitForTimeout(620); };
   const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
-  const still = async () => { await p.waitForTimeout(120); await p.waitForFunction(() => !deck.getAnimations().some(a => a.playState === 'running')); await p.waitForTimeout(80); };      // however slow the machine
+  const still = async () => { await p.waitForTimeout(120); await p.waitForFunction(() => !deck.getAnimations().some(a => a.playState === 'running'), null, { polling: 80 }); await p.waitForTimeout(80); };      // however slow the machine
   const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await still(); } };
   const clear = async () => { await sheet(true); await tap('#clear'); await still(); };
   const type = async t => { await sheet(true); await p.locator('#typed').fill(t); await p.locator('#typed').press('Enter'); await still(); };
@@ -92,8 +92,9 @@ async function songs(touch) {
 
 async function sizes() {
   const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true };
-  await Promise.all([[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long].map(async state => {
+  const jobs = [[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long].map(state => async () => {
     const who = `${w}×${h} ${state === long ? 'long names' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
+    if (state === long) { await p.addStyleTag({ content: `:root { --ui: 'Quinta Signs', Verdana, 'DejaVu Sans' !important; }` }); await p.evaluate(() => dispatchEvent(new Event('resize'))); await p.waitForTimeout(700); }      // a typeface wider than Apple's, as on some Androids and on GitHub
     const r = await p.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, d = box('#deck'), over = [];
       for (const s of ['.disc', '#next', '#headline', '#notes']) { const b = box(s); if (b && b.height && b.bottom > d.top + 1 && b.right > d.left && b.left < d.right) over.push(s); if (b && (b.top < 0 || b.left < -1 || b.right > innerWidth + 1)) over.push(s + ' off screen'); }
@@ -102,14 +103,16 @@ async function sizes() {
       const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, f = box('#flip'), logo = document.querySelector('.brand');
       for (const s of ['#headline', '#reason', '#notes', '#caption', 'header .round', '.disc', '#deck']) { let b = box(s); if (s === '#headline' && b) { const r = document.createRange(); r.selectNodeContents(document.querySelector(s)); const x = r.getBoundingClientRect(); b = { left: x.left, right: x.right, top: b.top, bottom: b.bottom }; } if (hit(f, b)) over.push('relative key on ' + s); if (s === '#headline' && getComputedStyle(logo).visibility !== 'hidden' && hit(b, logo.getBoundingClientRect())) over.push('title on logo'); }
       if (f && (f.right > innerWidth || f.left < 0)) over.push('relative key off screen');
-      return { over, flip: !!f, side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
+      return { over, flip: !!f, lines: Math.round(document.querySelector('#reason').getBoundingClientRect().height / 19), side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
     });
     check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side); check(who, 'relative key only with an answer', r.flip === !!state);
     if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 60, Math.round(r.low) + 'px');
     if (!state && !touch && w >= 600) check(who, 'the Dock does not cover the field', r.under >= 72, Math.round(r.under) + 'px');
+    if (state && touch && w < 600) check(who, 'the sentence takes one line', r.lines === 1, r.lines);
     if (state && h >= 660) check(who, 'neck in view without pulling', r.neck === true);
     await p.context().close();
-  })));
+  }));
+  await Promise.all(Array.from({ length: 9 }, async () => { while (jobs.length) await jobs.shift()(); }));      // nine windows at a time: GitHub's machine is small
 }
 
 async function typing() {                 // a keyboard is simulated by shrinking what can be seen
@@ -134,7 +137,8 @@ async function offline() {                // on a server of its own, because it 
   let p = await open(0, 0, { ctx, url: URL3 }); await p.waitForFunction(async () => (await caches.keys()).includes('quinta3-sounds') && (await (await caches.open('quinta3-sounds')).keys()).length === 34, null, { timeout: 20000 });
   check(who, 'both instruments are kept', true);
   await p.evaluate(async () => { for (const k of await caches.keys()) if (k.startsWith('quinta3-')) await caches.delete(k); });          // what V1 does when it updates
-  await p.reload(); await p.waitForTimeout(5500);
+  const files = await p.evaluate(async () => (await (await fetch('sw.js')).text()).match(/FILES = (\[[^\]]*\])/)[1]).then(s => s.split(',').length);
+  await p.reload(); await p.waitForFunction(async n => { const k = (await caches.keys()).filter(x => x.startsWith('quinta3-')); if (k.length < 2) return false; const sizes = await Promise.all(k.map(async x => [x, (await (await caches.open(x)).keys()).length])); return sizes.every(([x, c]) => c >= (x === 'quinta3-sounds' ? 17 : n)); }, files, { timeout: 25000, polling: 200 }).catch(() => {});
   check(who, 'repairs itself after V1 wipes the caches', (await names()).filter(k => k.startsWith('quinta3-')).length === 2, (await names()).join());
   await p.close(); net.closeAllConnections(); await new Promise(r => net.close(r));
   p = await ctx.newPage(); await p.goto(URL3); await p.waitForTimeout(500); const h = hands(p, false, who); await h.cell(1, 0);
@@ -146,4 +150,4 @@ async function offline() {                // on a server of its own, because it 
 const start = Date.now(), run = async (n, f) => { try { await f(); } catch (e) { failed.push(`${n}: ${e.message}`); console.log('  FAIL', n, e.message.split('\n')[0]); } };
 const parts = { desktop: () => flow(false), phone: () => flow(true), songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound, offline }, only = process.argv.slice(2);
 await Promise.all(Object.entries(parts).filter(([n]) => !only.length || only.includes(n)).map(([n, f]) => run(n, f)));
-await browser.close(); srv.close(); console.log(`Quinta 3: ${ok} passed, ${failed.length} failed, ${Math.round((Date.now() - start) / 1000)} s`); process.exit(failed.length ? 1 : 0);
+await Promise.race([browser.close(), new Promise(r => setTimeout(r, 5000))]); srv.close(); console.log(`Quinta 3: ${ok} passed, ${failed.length} failed, ${Math.round((Date.now() - start) / 1000)} s`); process.exit(failed.length ? 1 : 0);
