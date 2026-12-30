@@ -18,3 +18,8 @@ fonts/
 
 # /v2/ is a generated deployment target (node build.js --v2). It is committed on
 # main so GitHub Pages serves it, but never edited by hand.
+
+# Quinta 3 build (published to /v3/ by CI)
+dist-v3/
+# its two typefaces are part of the app
+!v3/fonts/
