@@ -39,9 +39,10 @@ function hands(p, touch, who) {
   };
   const cell = async (ring, pos) => { await at(...await p.evaluate(([r, k]) => { const b = document.getElementById('wheel').getBoundingClientRect(), R = r ? 307 : 428, a = (k * 30 - 90) * Math.PI / 180; return [b.left + (500 + R * Math.cos(a)) / 1000 * b.width, b.top + (500 + R * Math.sin(a)) / 1000 * b.width]; }, [ring, pos])); await p.waitForTimeout(620); };
   const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
-  const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await p.waitForTimeout(600); } };
-  const clear = async () => { await sheet(true); await tap('#clear'); await p.waitForTimeout(600); };
-  const type = async t => { await sheet(true); await p.locator('#typed').fill(t); await p.locator('#typed').press('Enter'); await p.waitForTimeout(600); };
+  const still = async () => { await p.waitForTimeout(120); await p.waitForFunction(() => !deck.getAnimations().some(a => a.playState === 'running')); await p.waitForTimeout(80); };      // however slow the machine
+  const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await still(); } };
+  const clear = async () => { await sheet(true); await tap('#clear'); await still(); };
+  const type = async t => { await sheet(true); await p.locator('#typed').fill(t); await p.locator('#typed').press('Enter'); await still(); };
   return { at, tap, cell, text, bars, isOpen, sheet, clear, type };
 }
 
