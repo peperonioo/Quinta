@@ -20,6 +20,10 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PW_EXECU
 let ok = 0; const failed = [];
 const check = (who, what, pass, saw = '') => { if (pass) ok++; else { failed.push(`${who}: ${what} ${saw}`); console.log('  FAIL', who, '·', what, saw); } };
 
+// waitForFunction takes any promise for a yes, so what has to be awaited is asked from here
+const until = async (p, f, arg, ms = 25000) => { for (const end = Date.now() + ms; ;) { if (await p.evaluate(f, arg).catch(() => false)) return true; if (Date.now() > end) return false; await new Promise(r => setTimeout(r, 200)); } };
+const stored = async want => { for (const [name, n] of Object.entries(want)) { const k = (await caches.keys()).find(x => x.startsWith(name) && (name === 'quinta3-sounds') === (x === 'quinta3-sounds')); if (!k || (await (await caches.open(k)).keys()).length < n) return false; } return true; };
+
 async function open(w, h, { touch = false, state, songs, url = URL3, ctx } = {}) {
   const c = ctx || await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await c.newPage(); p.errs = []; p.away = [];
@@ -134,12 +138,11 @@ async function offline() {                // on a server of its own, because it 
   const v1 = await ctx.newPage(); await v1.goto(BASE); await v1.evaluate(() => navigator.serviceWorker.ready); await v1.waitForTimeout(500); await v1.goto(BASE); await v1.waitForTimeout(300);
   const names = () => v1.evaluate(() => caches.keys());
   check(who, 'V1 is installed first', (await names()).some(k => k.startsWith('efc-v')), (await names()).join());
-  let p = await open(0, 0, { ctx, url: URL3 }); await p.waitForFunction(async () => (await caches.keys()).includes('quinta3-sounds') && (await (await caches.open('quinta3-sounds')).keys()).length === 34, null, { timeout: 20000 });
-  check(who, 'both instruments are kept', true);
+  let p = await open(0, 0, { ctx, url: URL3 }); const files = JSON.parse((await (await fetch(URL3 + 'sw.js')).text()).match(/FILES = (\[[^\]]*\])/)[1]).length, all = { 'quinta3-3': files, 'quinta3-sounds': 34 };
+  check(who, 'both instruments are kept', await until(p, stored, all));
   await p.evaluate(async () => { for (const k of await caches.keys()) if (k.startsWith('quinta3-')) await caches.delete(k); });          // what V1 does when it updates
-  const files = await p.evaluate(async () => (await (await fetch('sw.js')).text()).match(/FILES = (\[[^\]]*\])/)[1]).then(s => s.split(',').length);
-  await p.reload(); await p.waitForFunction(async n => { const k = (await caches.keys()).filter(x => x.startsWith('quinta3-')); if (k.length < 2) return false; const sizes = await Promise.all(k.map(async x => [x, (await (await caches.open(x)).keys()).length])); return sizes.every(([x, c]) => c >= (x === 'quinta3-sounds' ? 17 : n)); }, files, { timeout: 25000, polling: 200 }).catch(() => {});
-  check(who, 'repairs itself after V1 wipes the caches', (await names()).filter(k => k.startsWith('quinta3-')).length === 2, (await names()).join());
+  await p.reload();
+  check(who, 'repairs itself after V1 wipes the caches', await until(p, stored, all), (await names()).join());
   await p.close(); net.closeAllConnections(); await new Promise(r => net.close(r));
   p = await ctx.newPage(); await p.goto(URL3); await p.waitForTimeout(500); const h = hands(p, false, who); await h.cell(1, 0);
   check(who, 'opens and answers without a network', await h.text('#headline') === 'A minor'); check(who, 'with its own typeface', await p.evaluate(() => document.fonts.check('20px "DM Serif Display"') && [...document.fonts].some(f => f.family.includes('Serif') && f.status === 'loaded')));
