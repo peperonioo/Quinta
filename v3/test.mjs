@@ -137,9 +137,12 @@ async function typing() {                 // a keyboard is simulated by shrinkin
 }
 
 async function sound() {
-  const p = await open(1280, 720), who = 'sound'; await p.waitForTimeout(900);
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(() => { const go = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination) { window.meter = this.context.createAnalyser(); meter.fftSize = 32768; go.call(this, meter); } return go.call(this, to, ...a); }; });
+  const p = await open(1280, 720, { ctx: c }), who = 'sound'; await p.waitForTimeout(900);
   const r = await p.evaluate(async () => { const n = { piano: 0, guitar: 0 }, S = { piano: ['C2', 'Ds2', 'Fs2', 'A2', 'C3', 'Ds3', 'Fs3', 'A3', 'C4', 'Ds4', 'Fs4', 'A4', 'C5', 'Ds5', 'Fs5', 'A5', 'C6'], guitar: ['E2', 'Fs2', 'A2', 'B2', 'Cs3', 'D3', 'Fs3', 'G3', 'B3', 'Cs4', 'E4', 'Fs4', 'A4', 'B4', 'Cs5', 'D5', 'E5'] }; for (const i in S) for (const f of S[i]) if ((await fetch(`../samples/${i}/${f}.mp3`)).ok) n[i]++; return n; });
-  check(who, 'every real sample is there', r.piano === 17 && r.guitar === 17, JSON.stringify(r)); check(who, 'guitar is loaded before the first tap', asked.some(a => a.includes('/samples/guitar/'))); await p.context().close();
+  check(who, 'every real sample is there', r.piano === 17 && r.guitar === 17, JSON.stringify(r)); check(who, 'guitar is loaded before the first tap', asked.some(a => a.includes('/samples/guitar/')));
+  await p.mouse.click(5, 300); await p.locator('#typed').fill('E'); await p.locator('#typed').press('Enter'); await p.waitForTimeout(700);
+  const peak = await p.evaluate(() => { const d = new Float32Array(32768); meter.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); }); check(who, 'a full chord is heard and is not loud', peak > .05 && peak < .45, peak.toFixed(2)); await p.context().close();
 }
 
 async function offline() {                // on a server of its own, because it switches it off

@@ -9,6 +9,7 @@ const Sound = (() => {
   const SEMI = { C: 0, Cs: 1, D: 2, Ds: 3, E: 4, F: 5, Fs: 6, G: 7, Gs: 8, A: 9, As: 10, B: 11 };
   const midi = n => 12 * (+n.slice(-1) + 1) + SEMI[n.slice(0, -1)];
   const bank = { piano: null, guitar: null };
+  const VOLUME = .5;                 // the whole app, 6 dB down
   let ctx, out, tag, lost, live = new Set();
 
   // Built while the page is idle, so the first tap only has to switch it on.
@@ -25,7 +26,9 @@ const Sound = (() => {
       end = ctx.createMediaStreamDestination();
       tag = document.createElement('audio'); tag.srcObject = end.stream; tag.setAttribute('playsinline', '');
     }
-    out.connect(soft).connect(end);
+    // After the compressor, which makes up for anything turned down before it.
+    const master = ctx.createGain(); master.gain.value = VOLUME;
+    out.connect(soft).connect(master).connect(end);
     ctx.addEventListener('statechange', () => { if (ctx.state === 'interrupted') lost?.(); });      // a phone call
   }
   function wake() {
@@ -70,7 +73,7 @@ const Sound = (() => {
   function chord(inst, midis, at, dur, vol = .5) {
     wake(); load(inst);
     const t = at ?? ctx.currentTime + .01, gap = inst === 'guitar' ? .021 : .004;
-    midis.forEach((m, i) => note(inst, m, t + i * gap, dur, vol * (inst === 'guitar' ? .95 : .8)));
+    midis.forEach((m, i) => note(inst, m, t + i * gap, dur, vol * (inst === 'guitar' ? .95 : 1.13)));       // the piano was recorded much softer
   }
   function hush() {
     if (!ctx) return;
