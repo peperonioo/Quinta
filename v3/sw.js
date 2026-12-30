@@ -1,6 +1,6 @@
 // Quinta 3 offline. build.mjs fills in VERSION and FILES, so any change in the app is a
 // new version: it downloads whole in the background and shows the next time you open it.
-const VERSION = '3.0.0-de1eca75', FILES = ["./","manifest.webmanifest","fonts/dm-sans.woff2","fonts/dm-serif-display.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg"];
+const VERSION = '3.0.0-dc85d292', FILES = ["./","manifest.webmanifest","fonts/dm-sans.woff2","fonts/dm-serif-display.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg"];
 const SHELL = 'quinta3-' + VERSION, SOUNDS = 'quinta3-sounds';
 
 // V1 lives one folder up and, when it updates, empties every cache it does not know.
