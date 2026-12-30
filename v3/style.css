@@ -44,10 +44,10 @@ header > * { pointer-events: auto; }
 .round svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 #menu { inset: calc(max(12px, env(safe-area-inset-top)) + 52px) 16px auto auto; position: fixed; width: min(310px, 100vw - 32px); padding: 16px 18px; border: 0; border-radius: 26px; color: inherit; background: rgba(38, 30, 34, .82); transform-origin: calc(100% - 22px) -20px; }
 #menu .row { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
-#menu input { accent-color: var(--now); }
+#menu input { accent-color: var(--ivory); }
 #menu #latin:not(.native) { appearance: none; width: 52px; height: 31px; border-radius: 16px; background: rgba(255, 255, 255, .2); position: relative; cursor: pointer; transition: background .25s; }
 #menu #latin:not(.native)::after { content: ''; position: absolute; inset: 2px auto 2px 2px; width: 27px; border-radius: 50%; background: #fff; transition: transform .35s var(--spring); }
-#menu #latin:not(.native):checked { background: var(--now); } #menu #latin:not(.native):checked::after { transform: translateX(21px); }
+#menu #latin:not(.native):checked { background: var(--ivory); } #menu #latin:not(.native):checked::after { background: var(--ink); transform: translateX(21px); }
 #menu { max-height: calc(var(--tall) - 90px); overflow-y: auto; overscroll-behavior: contain; }
 #songs h3 { font: 400 25px/1.1 var(--serif); margin-bottom: 12px; }
 #songs p { margin: 0 0 16px; padding: 0; border: 0; font-size: 15px; }
@@ -60,7 +60,7 @@ header > * { pointer-events: auto; }
 .song[aria-current] b { color: #ff8f78; }
 .tool { width: 42px; height: 48px; display: grid; place-items: center; color: var(--soft); flex: none; }
 .tool svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .tool.x svg { width: 12px; }
-#songs .wide { width: 100%; min-height: 46px; padding: 8px 16px; border-radius: 23px; margin-bottom: 10px; font-weight: 600; font-size: 16px; background: linear-gradient(#ff7358, #ec4629); color: #1c0a06; }
+#songs .wide { width: 100%; min-height: 46px; padding: 8px 16px; border-radius: 23px; margin-bottom: 10px; font-weight: 600; font-size: 16px; background: var(--ivory); color: var(--ink); }
 #songs .wide.quiet { background: rgba(255, 255, 255, .1); color: var(--ivory); font-weight: 500; font-size: 15px; }
 #menu #naming { appearance: none; width: 100%; height: 44px; border-radius: 14px; border: 0; padding: 0 14px; margin-right: 8px; background: rgba(255, 255, 255, .12); font-size: 16px; }
 #menu #naming::after { content: none; }
@@ -162,7 +162,7 @@ h2 b { font-weight: 400; color: var(--home); }
 .field input { width: 100%; padding: 0 18px; border: 0; background: none; outline: none; font-size: 16px; border-radius: 22px; }
 .field input::placeholder { color: var(--soft); opacity: 1; }
 .field:focus-within { box-shadow: inset 0 0 0 2px var(--home); }
-.field.bad { box-shadow: inset 0 0 0 2px var(--now); animation: no .3s; }
+.field.bad { box-shadow: inset 0 0 0 2px var(--ivory); animation: no .3s; }
 @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; flex: none; }
 .seg button { position: relative; min-width: 84px; font-weight: 550; font-size: 15px; color: var(--soft); transition: color .2s; }
