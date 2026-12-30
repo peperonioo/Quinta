@@ -41,7 +41,7 @@
       if (r.type === 'harmonic') return `${name(ch)} is the pull back to ${home}.`;
       return `${name(ch)} belongs elsewhere: the key may be changing.`;
     })).slice(DESK.matches ? -2 : -1).join(' ');       // one line is all a phone can spare
-    else why = out.length ? `${name(out[0].ch)} is the pull back to ${home}.` : `The only fit. Same notes as ${keyLink({ k: ans.k, minor: !ans.minor })}.`;
+    else why = out.length ? `${name(out[0].ch)} is the pull back to ${home}.` : `The only fit.<span> Same notes as ${keyName(ans.k, !ans.minor)}.</span>`;
 
     let cap = '';
     const loose = ans.notes.filter(n => !n.sure), bent = c ? T.scaleOver(c, ans).filter(n => n.bent) : [];
@@ -161,6 +161,9 @@
     const s = speak(), c = cur();
     if ($('headline').innerHTML !== s.head) $('headline').innerHTML = s.head;
     $('reason').innerHTML = s.why; $('caption').textContent = s.cap;
+    // the same seven notes from the other home: always one tap away, and one tap back
+    const flip = $('flip'); flip.hidden = !ans || ans.blues;
+    if (!flip.hidden) { const other = keyName(ans.k, !ans.minor); flip.dataset.k = ans.k; flip.dataset.m = +!ans.minor; flip.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5h11M10.8 2.3 13.5 5l-2.7 2.7M13.5 11h-11M5.2 8.3 2.5 11l2.7 2.7"/></svg><span>See it from</span> ${other}`; flip.setAttribute('aria-label', `See it from ${other}`); }
     const tone = c ? new Set(T.pcs(c)) : new Set();
     $('notes').innerHTML = ans ? T.scaleOver(c, ans).sort((a, b) => T.pc(a.pc - ans.tonic) - T.pc(b.pc - ans.tonic)).map(n => {
       const was = n.bent && ans.notes.find(o => o.letter === n.letter);

@@ -52,7 +52,7 @@ async function flow(touch) {
   await tap('#next div button:nth-child(2)'); is('D settles it on G major', await text('#headline'), 'G major'); check(who, 'and it is the only one', /The only fit/.test(await text('#reason')));
   await cell(0, 1); is('third chord', await bars(), 'Am,D,G'); await tap('#w-hub [data-q="7"]'); is('the dial changes its type', await bars(), 'Am,D,G7');
   await tap('#chips .x'); is('the X removes it', await bars(), 'Am,D'); await cell(1, 3); is('the tooth of the lens is F♯°', await bars(), 'Am,D,F♯°'); await tap('#chips .x');
-  await tap('#reason button'); is('relative key', await text('#headline'), 'E minor');
+  await tap('#flip'); is('the relative key is one tap away', await text('#headline'), 'E minor'); await tap('#flip'); is('and one tap back', await text('#headline'), 'G major'); await tap('#flip');
   if (touch) {
     const h0 = await p.evaluate(() => deck.offsetHeight), g = await p.locator('#grab').boundingBox(), c = await p.context().newCDPSession(p), X = 195, Y = g.y + 11, send = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: X, y }] });
     await send('touchStart', Y); for (let i = 1; i <= 8; i++) { await send('touchMove', Y - i * 18); await p.waitForTimeout(16); } await send('touchEnd'); await p.waitForTimeout(700);
@@ -91,17 +91,20 @@ async function songs(touch) {
 }
 
 async function sizes() {
-  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 };
-  await Promise.all([[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog].map(async state => {
-    const who = `${w}×${h} ${state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
+  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true };
+  await Promise.all([[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long].map(async state => {
+    const who = `${w}×${h} ${state === long ? 'long names' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
     const r = await p.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, d = box('#deck'), over = [];
       for (const s of ['.disc', '#next', '#headline', '#notes']) { const b = box(s); if (b && b.height && b.bottom > d.top + 1 && b.right > d.left && b.left < d.right) over.push(s); if (b && (b.top < 0 || b.left < -1 || b.right > innerWidth + 1)) over.push(s + ' off screen'); }
       const b = box('#board'), n = document.querySelector('.disc').getBoundingClientRect(), t = box('#headline');
       if (t && innerWidth < 600 && t.bottom > n.top) over.push('title on circle');
-      return { over, side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
+      const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, f = box('#flip'), logo = document.querySelector('.brand');
+      for (const s of ['#headline', '#reason', '#notes', '#caption', 'header .round', '.disc', '#deck']) { let b = box(s); if (s === '#headline' && b) { const r = document.createRange(); r.selectNodeContents(document.querySelector(s)); const x = r.getBoundingClientRect(); b = { left: x.left, right: x.right, top: b.top, bottom: b.bottom }; } if (hit(f, b)) over.push('relative key on ' + s); if (s === '#headline' && getComputedStyle(logo).visibility !== 'hidden' && hit(b, logo.getBoundingClientRect())) over.push('title on logo'); }
+      if (f && (f.right > innerWidth || f.left < 0)) over.push('relative key off screen');
+      return { over, flip: !!f, side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
     });
-    check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side);
+    check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side); check(who, 'relative key only with an answer', r.flip === !!state);
     if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 60, Math.round(r.low) + 'px');
     if (!state && !touch && w >= 600) check(who, 'the Dock does not cover the field', r.under >= 72, Math.round(r.under) + 'px');
     if (state && h >= 660) check(who, 'neck in view without pulling', r.neck === true);

@@ -135,7 +135,7 @@ const Theory = (() => {
     const pool = full.length ? full : all.slice(0, 1);
     let best = pool[0];
     if (pin) best = pool.find(c => c.k === pin.k && c.minor === pin.minor) ||
-      all.find(c => c.k === pin.k && c.minor === pin.minor && full.some(f => f.k === c.k)) || best;
+      all.find(c => c.k === pin.k && c.minor === pin.minor && (full.length ? full.some(f => f.k === c.k) : c.k === best.k)) || best;
     const windows = [...new Set(pool.map(c => c.k))];
     // Alternatives are named in the same mode as the bet, so like meets like.
     const options = windows.filter(k => k !== best.k)

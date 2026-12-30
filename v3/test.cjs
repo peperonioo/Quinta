@@ -13,6 +13,11 @@ T.SCALES.forEach((s, k) => { eq('letters ' + k, new Set(s.map(n => n.letter)).si
 // Every note of the doubt question really separates the two keys.
 for (let r = 0; r < 12; r++) for (const q of ['maj', 'min']) { const c = [{ root: r, q }], a = T.read(c), t = T.tieBreak(a, c);
   eq('tie exists', !!t, true); eq('stay settles', T.read([...c, t.stay]).windows.includes(a.k), true); eq('go leaves', T.read([...c, t.go]).windows.includes(a.k), false); }
+// From any answer to its relative and back, chords outside the key included: same notes, other home.
+const flips = [...Object.keys(KEYS), 'G A D F', 'C E7 Am', 'C Fm', 'G F# Bb', 'C#dim Eb', 'Cm F7 Bb D7']; for (let r = 0; r < 12; r++) for (const q in T.Q) flips.push([{ root: r, q }]);
+for (const f of flips) { const c = typeof f === 'string' ? f.split(' ').map(T.parse) : f, a = T.read(c); if (a.blues) continue;
+  const b = T.read(c, { k: a.k, minor: !a.minor }), back = T.read(c, { k: a.k, minor: a.minor }), id = typeof f === 'string' ? f : T.chordName(f[0]);
+  eq(id + ' flips', `${b.k} ${b.minor}`, `${a.k} ${!a.minor}`); eq(id + ' flips back', `${back.k} ${back.minor}`, `${a.k} ${a.minor}`); eq(id + ' keeps its options', b.windows.length, a.windows.length); }
 let shapes = 0;
 for (let root = 0; root < 12; root++) for (const q of Object.keys(T.Q)) {
   const v = S.voicings({ root, q }), want = new Set(T.pcs({ root, q }));
