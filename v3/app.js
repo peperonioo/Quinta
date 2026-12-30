@@ -73,8 +73,12 @@
   function buildWheel() {
     const both = fn => [0, 1].map(ring => range.map(p => fn(ring, p)).join('')).join('');
     const lines = range.map(p => `<path d="M${pt(R[2], p * 30 - 15)}L${pt(R[0], p * 30 - 15)}"/>`).join('');
-    $('wheel').innerHTML = `<circle id="w-cold" cx="500" cy="500" r="497"/><circle id="w-warm" cx="500" cy="500" r="497"/><circle class="plate" cx="500" cy="500" r="498"/>
-      <path id="w-lens"/><g class="lines">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
+    $('wheel').innerHTML = `<defs>
+        <linearGradient id="g-sheen" gradientUnits="userSpaceOnUse" x1="260" y1="20" x2="560" y2="760"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".42" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="g-edge" gradientUnits="userSpaceOnUse" x1="120" y1="40" x2="880" y2="960"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".28" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset=".74" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>
+      </defs><circle id="w-cold" cx="500" cy="500" r="497"/><circle id="w-warm" cx="500" cy="500" r="497"/><circle class="plate" cx="500" cy="500" r="498"/>
+      <g class="lines">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
+      <g id="w-lens"><path class="shade"/><path class="body"/><path class="sheen"/><path class="bevel"/><path class="edge"/></g><g class="cuts">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
       <g id="w-home"></g><g id="w-on"></g><g id="w-was"></g>
       <g id="w-names">${both((ring, p) => { const [x, y] = pt(ring ? 307 : 428, p * 30).split(' '); return `<g class="${ring ? 'm' : 'M'}" transform="translate(${x} ${y})"><g><text class="nm"></text><text class="nu" y="${ring ? -24 : -28}"></text></g></g>`; })}</g>
       <circle cx="500" cy="500" r="${R[2] - 3}" id="w-hub-plate"/>
@@ -88,7 +92,8 @@
   const lens = { a: 0, b: 0, tooth: 0, r: R[2] + 3 }, vel = { a: 0, b: 0, tooth: 0, r: 0 }, aim = { ...lens };
   let shown = false, lensRaf = 0, lensLast = 0, ahead = 'b';
   function paintLens() {
-    $('w-lens').setAttribute('d', lensPath(lens));
+    const d = lensPath(lens);
+    for (const e of $('w-lens').children) e.setAttribute('d', d);
   }
   function moveLens(now) {
     let dt = Math.min(.04, (now - lensLast) / 1000), rest = true; lensLast = now;
@@ -120,9 +125,12 @@
     const c = cur(), now = c && seat(c), house = ans && (ans.minor ? `1,${T.posMin(ans.tonic)}` : `0,${T.posMaj(ans.tonic)}`);
     $('w-was').innerHTML = uniq(st.chords.map(seat)).filter(id => id !== now).map(id => { const [ring, p] = id.split(',').map(Number), r = R[ring] - 11, w = 9; return `<path class="${id === house ? 'home' : ''}" d="M${pt(r, p * 30 - w)}A${r} ${r} 0 0 1 ${pt(r, p * 30 + w)}"/>`; }).join('');
     // The lit cell is the one in the logo: it stands one step out of the record.
-    const block = (id, out = 0) => { const [ring, p] = id.split(',').map(Number); return soft(R[ring + 1] - 3, (ring ? R[1] + 3 : 500) + out, p * 30 - 15.4, p * 30 + 15.4, 20); };
-    $('w-home').innerHTML = house && house !== now ? `<path d="${block(house)}"/>` : '';
-    $('w-on').innerHTML = now ? `<path class="${now === house ? 'home' : ''}" d="${block(now, now[0] === '0' ? 22 : 6)}"/>` : '';
+    const block = (id, out, cls = '') => {
+      const [ring, p] = id.split(',').map(Number), d = i => soft(R[ring + 1] - 3 + i, (ring ? R[1] + 3 : 500) + out - i, p * 30 - 15.4 + i * (ring ? .19 : .14), p * 30 + 15.4 - i * (ring ? .19 : .14), 20 - i);
+      return `<path class="body ${cls}" d="${d(0)}"/><path class="sheen" d="${d(4)}"/><path class="shine" d="${d(6)}"/>`;
+    };
+    $('w-home').innerHTML = house && house !== now ? block(house, 0) : '';
+    $('w-on').innerHTML = now ? block(now, now[0] === '0' ? 22 : 6, now === house ? 'home' : '') : '';
     const used = new Set(st.chords.map(seat));
     const inKey = (p, k) => { const d = T.pc(p - k); return d < 2 || d === 11; };
     cells.forEach(({ ring, p, g, nm, nu, hit }) => {
