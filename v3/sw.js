@@ -1,5 +1,6 @@
 // Quinta 3 offline. build.mjs fills in VERSION and FILES, so any change in the app is a
-// new version: it downloads whole in the background and shows the next time you open it.
+// new version: it downloads whole in the background and tells the open page, which swaps
+// itself for it when nobody is in the middle of anything (install.js).
 const VERSION = '__VERSION__', FILES = __FILES__;
 const SHELL = 'quinta3-' + VERSION, SOUNDS = 'quinta3-sounds';
 
@@ -7,12 +8,19 @@ const SHELL = 'quinta3-' + VERSION, SOUNDS = 'quinta3-sounds';
 // So each visit checks that nothing is missing and fetches what is.
 const heal = async () => {
   const c = await caches.open(SHELL);
-  await Promise.all(FILES.map(async f => { if (!await c.match(f)) await c.add(new Request(f, { cache: 'reload' })); }));
+  await Promise.all(FILES.map(async f => {
+    if (await c.match(f)) return;
+    const res = await fetch(new Request(f, { cache: 'reload' }));
+    // While GitHub is publishing, the page can still be the old one. Kept under this version it would stay for good.
+    if (!res.ok || (f === './' && !(await res.clone().text()).includes(VERSION))) throw Error('Not published yet: ' + f);
+    await c.put(f, res);
+  }));
 };
 self.addEventListener('install', e => e.waitUntil(heal().then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('quinta3-') && k !== SHELL && k !== SOUNDS) await caches.delete(k);
   await self.clients.claim();
+  for (const page of await self.clients.matchAll()) page.postMessage({ quinta3: VERSION });
 })()));
 
 self.addEventListener('fetch', e => {

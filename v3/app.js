@@ -500,6 +500,8 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); Sound.sleep(); } });
   Sound.onLost(stop);
   const typed = $('typed');
+  // What a reload would lose, for install.js to ask before it brings in a new version.
+  window.Quinta = { busy: () => !!(playing || marks || undo || gone || before || naming >= 0 || typed.value || $('menu').matches(':popover-open')) };
   // The field moves before it takes the focus, so the focus has to be given by hand: when the
   // finger lifts, which is the moment iOS accepts for opening the keyboard.
   let from = null;
