@@ -8,7 +8,7 @@ import { $, body, tell, quiet, tick, DESK } from './ui/dom.js';
 import { st, ui, cur, same, spot, save, render, onChange, MAX } from './ui/state.js';
 import { fit } from './ui/size.js';
 import { buildWheel, drawWheel, isTooth } from './ui/wheel.js';
-import { drawAnswer, fitReason } from './ui/answer.js';
+import { drawAnswer, drawHomes, fitReason } from './ui/answer.js';
 import { drawDeck } from './ui/deck.js';
 import { drawBoard, voicings, slot, placed, pluck, named, marked, blank } from './ui/board.js';
 import { measure, setOpen, startTyping, endTyping, justPulled } from './ui/sheet.js';
@@ -49,7 +49,7 @@ const A = {
   cell(d) { const ring = +d.ring, p = +d.p; add({ root: T.readNote((ring ? T.MIN : T.MAJ)[p]).pc, q: isTooth(ring, p) ? 'dim' : ring ? 'min' : 'maj' }); },
   add: d => add({ root: +d.root, q: d.q }),
   quality(d) { const c = cur(); delete c.frets; delete c.at; if (c.q === d.q) delete c.bass; c.q = d.q; ui.undo = null; tick(8); render(); hear(c); },
-  pin(d) { st.pin = { k: +d.k, minor: !!+d.m }; render(); },
+  pin(d) { st.pin = { k: +d.k, mode: +d.m }; $('homes').hidePopover(); render(); },
   select(d) { ui.undo = null; if (ui.playing) return jump(+d.i); st.sel = +d.i; render(); hear(cur()); },
   remove: d => takeOut(+d.i),
   undo() { if (!ui.undo) return; const { chords, sel, pin, song } = ui.undo; Object.assign(st, { chords, sel, pin, song }); ui.undo = null; render(); },
@@ -78,14 +78,16 @@ const A = {
 };
 
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || justPulled(e)) return;
+  const b = e.target.closest('[data-act], [popovertarget]'); if (!b || justPulled(e)) return;
   if (isNaming()) commit();
   // A mouse leaves the focus on what it touched, and then Space and the letters would go there.
   if (e.detail && document.activeElement !== body && !document.activeElement?.matches('input')) document.activeElement.blur();
+  if (!b.dataset.act) return;
   Sound.wake(); Sound.load(st.inst); stayAwake(); quiet();
   A[b.dataset.act](b.dataset);
 });
 $('menu').addEventListener('beforetoggle', e => { if (e.newState === 'open') { forgive(); if (ui.open) setOpen(false); drawSongs(); } else commit(); });
+$('homes').addEventListener('beforetoggle', e => { if (e.newState === 'open') { if (ui.open) setOpen(false); drawHomes(); } });
 $('menu').addEventListener('keydown', e => { if (e.target.id === 'naming' && e.key === 'Enter') { e.preventDefault(); commit(); } });
 $('menu').addEventListener('focusout', e => { if (e.target.id === 'naming') setTimeout(() => { if (document.activeElement?.id !== 'naming') commit(); }, 120); });
 
@@ -100,7 +102,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sto
 Sound.onLost(stop);
 const typed = $('typed');
 // What a reload would lose, for install.js to ask before it brings in a new version.
-export const busy = () => !!(ui.playing || ui.marks || ui.undo || undecided() || isNaming() || typed.value || $('menu').matches(':popover-open'));
+export const busy = () => !!(ui.playing || ui.marks || ui.undo || undecided() || isNaming() || typed.value || document.querySelector(':popover-open'));
 window.Quinta = { theory: T, busy };                       // for the tests and the console
 // The field moves before it takes the focus, so the focus has to be given by hand: when the
 // finger lifts, which is the moment iOS accepts for opening the keyboard.
@@ -111,6 +113,7 @@ typed.addEventListener('touchend', e => {
   if (ui.typing || DESK.matches || !from || Math.hypot(t.clientX - from.clientX, t.clientY - from.clientY) > 12) return;
   e.preventDefault(); startTyping(); typed.focus({ preventScroll: true });
 });
+typed.addEventListener('focus', () => { if (matchMedia('(pointer: coarse)').matches) startTyping(); });       // VoiceOver gives the focus without a touch
 typed.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== typed) endTyping(); }, 60));
 typed.addEventListener('input', () => { if (ui.wrong) { ui.wrong = false; typed.parentNode.classList.remove('bad'); typed.removeAttribute('aria-invalid'); } quiet(); });
 if ('switch' in HTMLInputElement.prototype) $('latin').classList.add('native');      // iOS draws its own, haptics included

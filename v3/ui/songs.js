@@ -10,7 +10,7 @@ let songs = (() => { try { const a = JSON.parse(localStorage.getItem(STORE + ':s
 let naming = -1, gone = null, before = null, copied = -1;
 const store = () => { try { localStorage.setItem(STORE + ':songs', JSON.stringify(songs)); } catch {} };
 const now = () => ({ chords: st.chords.map(copy), pin: st.pin, bpm: st.bpm, inst: st.inst, triads: st.triads });
-const print = s => JSON.stringify([s.chords.map(c => [c.root, c.q, c.bass ?? '', c.frets || '', Object.entries(c.at || {}).filter(([, n]) => n).sort()]), s.pin && [s.pin.k, s.pin.minor], s.bpm || 92, s.inst || 'guitar', !!s.triads]);
+const print = s => JSON.stringify([s.chords.map(c => [c.root, c.q, c.bass ?? '', c.frets || '', Object.entries(c.at || {}).filter(([, n]) => n).sort()]), s.pin && [s.pin.k, T.modeOf(s.pin)], s.bpm || 92, s.inst || 'guitar', !!s.triads]);
 // The song on the table: the one opened or saved last, or one that is exactly the same.
 const mine = () => (st.chords.length ? songs.find(s => s.at === st.song) || songs.find(s => print(s) === print(now())) : null);
 const ICON = { pen: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.6 4.2l3.2 3.2M4 16l.8-3.6 9-9a1.6 1.6 0 0 1 2.2 0l.6.6a1.6 1.6 0 0 1 0 2.2l-9 9L4 16Z"/></svg>', send: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.5V2.5M6.6 5.6 10 2.4l3.4 3.2M6 8.5H4.5v8.6h11V8.5H14"/></svg>', done: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4L16 6"/></svg>' };
@@ -35,13 +35,13 @@ function putOn(s) {                       // swap what is on the table, keeping 
   if (s.bpm) st.bpm = Math.min(200, Math.max(40, +s.bpm || 92)); if (s.inst) st.inst = s.inst;
   ui.undo = null; ui.marks = null; ui.open = false; render();
 }
-const link = s => { const a = T.read(s.chords, s.pin); return `${HOME}#c=${s.chords.map(c => encodeURIComponent(T.chordName(c, a))).join(',')}&t=${s.bpm || 92}${s.pin && a.k === s.pin.k && a.minor === s.pin.minor ? `&k=${encodeURIComponent(a.tonicName + (a.minor ? 'm' : ''))}` : ''}`; };
+const link = s => { const a = T.read(s.chords, s.pin); return `${HOME}#c=${s.chords.map(c => encodeURIComponent(T.chordName(c, a))).join(',')}&t=${s.bpm || 92}${s.pin && a.k === s.pin.k && a.mode === T.modeOf(s.pin) ? `&k=${encodeURIComponent(a.tonicName + ({ [T.IONIAN]: '', [T.AEOLIAN]: 'm' }[a.mode] ?? ` ${T.MODES[a.mode]}`))}` : ''}`; };
 export function fromLink() {
   const q = new URLSearchParams(location.hash.slice(1).replace(/\+/g, '%2B')), chs = (q.get('c') || '').split(',').slice(0, MAX).map(T.parse);
   if (!q.get('c') || chs.some(c => !c)) return false;
   history.replaceState(null, '', location.pathname + location.search);
-  const key = q.get('k') && T.parse(q.get('k')), minor = key?.q === 'min';
-  putOn({ chords: chs, bpm: q.get('t'), pin: key ? { k: minor ? T.posMin(key.root) : T.posMaj(key.root), minor } : null });
+  const [home, way] = (q.get('k') || '').split(' '), key = home && T.parse(home), mode = Math.max(T.MODES.indexOf(way), key?.q === 'min' ? T.AEOLIAN : T.IONIAN);       // C, Am or E dorian
+  putOn({ chords: chs, bpm: q.get('t'), pin: key ? { k: T.keyOn(key.root, mode), mode } : null });
   return true;
 }
 export const commit = () => { if (naming < 0) return; const v = $('naming').value.trim(), s = songs[naming]; naming = -1; if (v) s.name = v; store(); drawSongs(); };

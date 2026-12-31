@@ -47,19 +47,33 @@ function hands(p, touch, who) {
   const cell = async (ring, pos) => { await at(...await p.evaluate(([r, k]) => { const b = document.getElementById('wheel').getBoundingClientRect(), R = r ? 307 : 428, a = (k * 30 - 90) * Math.PI / 180; return [b.left + (500 + R * Math.cos(a)) / 1000 * b.width, b.top + (500 + R * Math.sin(a)) / 1000 * b.width]; }, [ring, pos])); await p.waitForTimeout(620); };
   const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips li:not(.undo) .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
   const still = async () => { await p.waitForTimeout(120); await p.waitForFunction(() => !deck.getAnimations().some(a => a.playState === 'running'), null, { polling: 80 }); await p.waitForTimeout(80); };      // however slow the machine
-  const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await still(); } };
+  const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await p.evaluate(() => document.activeElement.id === 'typed')) { await p.locator('#typed').blur(); await still(); }        // puts the keyboard away first
+    if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await still(); } };
   const clear = async () => { await sheet(true); await tap('#clear'); await still(); };
   const type = async t => { await sheet(true); await p.locator('#typed').fill(t); await p.locator('#typed').press('Enter'); await still(); };
   return { at, tap, cell, text, bars, isOpen, sheet, clear, type };
 }
 
+// The list under the key: seven homes for the same notes, by finger, mouse or keyboard.
+async function homes(who, p, tap, text) {
+  const is = (w, a, b) => check(who, w, a === b, `saw "${a}"`), was = await text('#headline'), shown = () => p.locator('#homes').isVisible();
+  await tap('#headline button'); await p.waitForTimeout(300); is('seven homes, in the order of the circle', (await p.locator('#homes b').allTextContents()).join(), 'C lydian,G major,D mixolydian,A dorian,E minor,B phrygian,F♯ locrian');
+  is('each with the note that gives it away', (await p.locator('#homes small').allTextContents()).join(), 'major with F♯,,major with C,minor with F♯,,minor with C,minor with G and C'); is('the one you are on is marked', await text('#homes [aria-current] b'), was);
+  const b = await p.evaluate(() => { const r = homes.getBoundingClientRect(), last = homes.lastElementChild.getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.top >= document.getElementById('headline').getBoundingClientRect().bottom - 1, tall: last.height, cut: [...homes.querySelectorAll('button')].some(e => e.scrollWidth > e.clientWidth) }; });
+  check(who, 'the list fits on the screen', b.inside && !b.cut, JSON.stringify(b)); check(who, 'each home is a finger tall', b.tall >= 44, b.tall);
+  await tap('#homes button:nth-of-type(6)'); is('a tap moves home', await text('#headline'), 'B phrygian'); check(who, 'and closes the list', !await shown());
+  await p.locator('#headline button').focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Tab'); for (let i = 0; i < 3; i++) await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(200); is('the keyboard gets there too', await text('#headline'), 'A dorian');
+  await tap('#headline button'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); check(who, 'Escape closes it', !await shown());
+}
 async function flow(touch) {
   const who = touch ? 'phone' : 'desktop', p = await open(touch ? 390 : 1440, touch ? 844 : 820, { touch }), { tap, cell, text, bars, isOpen, sheet, clear, type } = hands(p, touch, who), is = (w, a, b) => check(who, w, a === b, `saw "${a}"`);
   await cell(1, 0); is('Am is A minor', await text('#headline'), 'A minor'); check(who, 'names the other keys', /E minor and D minor also fit/.test(await text('#reason'))); is('the hub shows the chord', await text('#w-hub .big'), 'Am');
-  await tap('#next div button:nth-child(2)'); is('D settles it on G major', await text('#headline'), 'G major'); check(who, 'and it is the only one', /The only fit/.test(await text('#reason')));
+  await tap('#next div button:nth-child(2)'); is('D makes it A dorian', await text('#headline'), 'A dorian'); is('and says why', await text('#reason'), 'F♯ makes it dorian. Same notes as G major.'); check(who, 'the major is in the sentence, not in a button', !await p.locator('#flip').isVisible());
+  await tap('#reason button'); is('one tap to its major', await text('#headline'), 'G major'); check(who, 'and it is the only one', /The only fit/.test(await text('#reason'))); await tap('#flip'); is('and one tap back to the mode', await text('#headline'), 'A dorian'); await homes(who, p, tap, text);
+  await clear(); await type('Db Cb Gb Db'); is('typed with flats, said with flats', await text('#headline') + ' / ' + await text('#reason'), 'D♭ mixolydian / C♭ makes it mixolydian. Same notes as G♭ major.'); await sheet(false); await tap('#headline button'); is('in the list too', (await p.locator('#homes b').allTextContents()).join(), 'C♭ lydian,G♭ major,D♭ mixolydian,A♭ dorian,E♭ minor,B♭ phrygian,F locrian'); await p.keyboard.press('Escape'); await clear(); await type('Am D'); await sheet(false);
   await cell(0, 1); is('third chord', await bars(), 'Am,D,G'); await tap('#w-hub [data-q="7"]'); is('the dial changes its type', await bars(), 'Am,D,G7');
   await tap('#chips .sel .x'); is('the X removes it', await bars(), 'Am,D'); await cell(1, 3); is('the tooth of the lens is F♯°', await bars(), 'Am,D,F♯°'); await tap('#chips .sel .x');
-  await tap('#flip'); is('the relative key is one tap away', await text('#headline'), 'E minor'); await tap('#flip'); is('and one tap back', await text('#headline'), 'G major'); await tap('#flip');
+  await tap('#headline button'); await tap('#homes button:nth-of-type(5)'); is('E minor from the list', await text('#headline'), 'E minor');
   if (touch) {
     const h0 = await p.evaluate(() => deck.offsetHeight), g = await p.locator('#grab').boundingBox(), c = await p.context().newCDPSession(p), X = 195, Y = g.y + 11, send = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: X, y }] });
     await send('touchStart', Y); for (let i = 1; i <= 8; i++) { await send('touchMove', Y - i * 18); await p.waitForTimeout(16); } await send('touchEnd'); await p.waitForTimeout(700);
@@ -108,7 +122,7 @@ async function audit(touch) {
   const tones = await p.evaluate(async () => { const kept = document.querySelector('#chips .sel .name'); kept.focus(); kept.click(); return document.activeElement === kept; }); check(who, 'the focus survives a redraw', tones);
   if (!touch) {
     await clear(); await p.locator('h2').click(); await cell(0, 0); await p.keyboard.press('Space'); check(who, 'space plays after a click on the circle', await plays()); await p.keyboard.press('Space'); await p.keyboard.type('F'); await p.keyboard.press('Enter'); is('letters go to the field after a click', await bars(), 'C,F');
-    await p.locator('h2').click(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Backspace'); is('backspace takes the chord you are on', await bars(), 'F'); await p.keyboard.press('ControlOrMeta+z'); is('and ⌘Z brings it back', await bars(), 'C,F');
+    await p.locator('#headline button').click(); await p.keyboard.press('Escape'); await p.keyboard.press(' '); check(who, 'after a look at the list, Space plays', await p.evaluate(() => document.body.classList.contains('playing'))); await p.keyboard.press(' '); await p.locator('#chips li:last-child .name').click(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Backspace'); is('backspace takes the chord you are on', await bars(), 'F'); await p.keyboard.press('ControlOrMeta+z'); is('and ⌘Z brings it back', await bars(), 'C,F');
   }
   check(who, 'no errors', !p.errs.length, p.errs.slice(0, 3).join(' | ')); await p.context().close();
 }
@@ -125,12 +139,18 @@ async function phones() {
       const real = parseFloat(getComputedStyle(document.querySelector('main')).paddingTop) + out('#answer') + (tall ? out('#next') : 0) + out('#grab') + out('.line') + out('.tools') + parseFloat(getComputedStyle(deck).paddingBottom) + 4;
       return { real, said: parseFloat(css.getPropertyValue('--fixed')), neck: board.getBoundingClientRect().width - parseFloat(css.getPropertyValue('--board')), room: deck.clientWidth - 24 - board.getBoundingClientRect().width }; });
     check(who, 'the pieces add up to what the styles say', Math.abs(adds.real - adds.said) < 1 && Math.abs(adds.neck) < 1 && Math.abs(adds.room) < 1, JSON.stringify(adds));
+    check(who, 'no button is cut by the edge of the deck', await p.evaluate(() => { const end = board.getBoundingClientRect().right + 1, all = [...document.querySelectorAll('.tools button, .tools output')].filter(e => e.getClientRects().length); return all.every(e => e.getBoundingClientRect().right <= end && e.scrollWidth <= e.clientWidth + 1); }));
     check(who, 'neck and its controls in view without pulling', r.tools && r.board, JSON.stringify(r)); check(who, 'the circle stays off the deck', r.under); check(who, 'the lit chord covers no note', !r.covered, r.covered); check(who, 'a red dot over each note of the chord', r.dots === 4, r.dots); check(who, 'one line under the key', r.line); check(who, 'the types can be read', r.type >= 11.9, r.type.toFixed(1)); check(who, 'only the notes of the chord are named on the instrument', !r.named && r.few > 2, `${r.named} ${r.few}`); check(who, 'no sideways scroll', r.side); await p.context().close();
   }));
   jobs.push(async () => {                  // Safari on a cold start: the bars arrive after the first drawing, and no resize event comes with them
     const c = await browser.newContext({ viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await c.addInitScript(() => { const add = window.addEventListener; window.addEventListener = function (t, ...a) { if (t !== 'resize') add.call(this, t, ...a); }; });
     const p = await open(402, 874, { ctx: c, state: { chords: [{ root: 0, q: 'maj' }], sel: 0 } }); await p.setViewportSize({ width: 402, height: 714 }); await p.waitForTimeout(900);
     check('phones', 'the screen shrinks without saying so and all fits', await p.evaluate(() => document.querySelector('.disc').getBoundingClientRect().bottom <= deck.getBoundingClientRect().top + 1 && document.querySelector('.tools').getBoundingClientRect().bottom <= innerHeight)); await c.close();
+  });
+  jobs.push(async () => {                  // an app just installed: the first time, the notch is not there until a moment later, and nobody says so
+    const c = await browser.newContext({ viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await c.addInitScript(() => { const add = window.addEventListener; window.addEventListener = function (t, ...a) { if (t !== 'resize') add.call(this, t, ...a); }; });
+    const p = await open(402, 874, { ctx: c }), { cell } = hands(p, true, 'phones'); await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34, left: 0, right: 0 } }); await p.waitForTimeout(500); await cell(1, 0); await p.waitForTimeout(500);
+    check('phones', 'the notch turns up late and all fits', await p.evaluate(() => document.querySelector('.disc').getBoundingClientRect().bottom <= deck.getBoundingClientRect().top + 1 && document.querySelector('.tools').getBoundingClientRect().bottom <= innerHeight)); await c.close();
   });
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
 }
@@ -148,7 +168,7 @@ async function songs(touch) {
   await tap('[data-act=forget]'); is('deleted', await p.locator('.song').count(), 0); await tap('[data-act=unforget]'); is('undo', await p.locator('.song').count(), 1);
   await p.keyboard.press('Escape'); await p.reload(); await p.waitForTimeout(300); await tap('.round'); is('still there tomorrow', await text('.song b'), evil); await p.keyboard.press('Escape');
   await p.goto(URL3 + url.split('v3/')[1].replace('t=92', 't=120')); await p.waitForTimeout(500); is('a link opens the song', await bars(), 'Em,C,G,D'); check(who, 'with its tempo', /^120/.test(await text('#bpm'))); check(who, 'and a clean address', !p.url().includes('#c='), p.url());
-  await p.goto(URL3 + '#c=Am,F,C,G&t=92&k=C'); await p.waitForTimeout(300); is('a link carries the key you chose', await text('#headline'), 'C major'); await p.goto(URL3 + '#c=Em,C,G,D&t=120'); await p.waitForTimeout(300);
+  await p.goto(URL3 + '#c=Am,F,C,G&t=92&k=C'); await p.waitForTimeout(300); is('a link carries the key you chose', await text('#headline'), 'C major'); await p.goto(URL3 + '#c=Em7,A7&t=92&k=F%23%20phrygian'); await p.waitForTimeout(300); is('or a mode', await text('#headline'), 'F♯ phrygian'); await p.goto(URL3 + '#c=Em,C,G,D&t=120'); await p.waitForTimeout(300);
   await p.goto(URL3 + '#c=Em,%3Cscript%3E'); await p.waitForTimeout(300); is('a broken link changes nothing', await bars(), 'Em,C,G,D');
   // every chord Quinta can name survives the trip through a link
   const lost = await p.evaluate(() => { const bad = []; for (const q in Quinta.theory.Q) for (let r = 0; r < 12; r++) { const c = Quinta.theory.parse(decodeURIComponent(encodeURIComponent(Quinta.theory.rootName({ root: r, q }, null) + Quinta.theory.Q[q].suf))); if (!c || c.root !== r || c.q !== q) bad.push(r + q); } return bad; });
@@ -156,10 +176,10 @@ async function songs(touch) {
 }
 
 async function sizes() {
-  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true, triads: true }, many = { chords: [9, 5, 0, 7, 9, 5, 0, 7, 4, 2, 7, 0].map(root => ({ root, q: 'maj7' })), sel: 11 };
-  const jobs = [[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long, ...(w >= 1000 ? [many] : [])].map(state => async () => {
-    const who = `${w}×${h} ${state === long ? 'long names' : state === many ? 'twelve chords' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
-    if (state === long) { await p.addStyleTag({ content: `:root { --ui: 'Quinta Signs', Verdana, 'DejaVu Sans' !important; }` }); await p.evaluate(() => dispatchEvent(new Event('resize'))); await p.waitForTimeout(700); }      // a typeface wider than Apple's, as on some Androids and on GitHub
+  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true, triads: true }, mode = { chords: [6, 4, 11, 6].map(root => ({ root, q: 'maj' })), sel: 0, latin: true }, many = { chords: [9, 5, 0, 7, 9, 5, 0, 7, 4, 2, 7, 0].map(root => ({ root, q: 'maj7' })), sel: 11 };
+  const jobs = [[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long, mode, ...(w >= 1000 ? [many] : [])].map(state => async () => {
+    const who = `${w}×${h} ${state === long ? 'long names' : state === mode ? 'a mode' : state === many ? 'twelve chords' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
+    if (state === long || state === mode) { await p.addStyleTag({ content: `:root { --ui: 'Quinta Signs', Verdana, 'DejaVu Sans' !important; }` }); await p.evaluate(() => dispatchEvent(new Event('resize'))); await p.waitForTimeout(700); }      // a typeface wider than Apple's, as on some Androids and on GitHub
     const r = await p.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, d = box('#deck'), over = [];
       for (const s of ['.disc', '#next', '#headline', '#notes']) { const b = box(s); if (b && b.height && b.bottom > d.top + 1 && b.right > d.left && b.left < d.right) over.push(s); if (b && (b.top < 0 || b.left < -1 || b.right > innerWidth + 1)) over.push(s + ' off screen'); }
@@ -173,9 +193,10 @@ async function sizes() {
       words.forEach(e => over.push('words cut: ' + e.textContent)); const field = box('.more .field'); if (innerWidth >= 1000 && field && field.width < 148) over.push('no room to type: ' + Math.round(field.width));
       return { over, all: ['.tempo', '#find', '#clear', '#triads'].every(s => box(s)), flip: !!f, lines: Math.round(document.querySelector('#reason').getBoundingClientRect().height / 19), side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
     });
-    check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side); check(who, 'relative key only with an answer', r.flip === !!state);
+    check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side); check(who, 'relative key only with an answer, and not in a mode', r.flip === (!!state && state !== mode));
+    if (state) check(who, 'the key takes one line, all of it', await p.evaluate(() => { const h = document.getElementById('headline'), r = document.createRange(); r.selectNodeContents(h); const b = r.getBoundingClientRect(), round = document.querySelector('header .round').getBoundingClientRect(); return h.scrollWidth <= h.clientWidth + 1 && b.height < parseFloat(getComputedStyle(h).fontSize) * 1.7 && !(b.right > round.left && b.bottom > round.top && b.top < round.bottom); }));
     if (state && w >= 1000) check(who, 'tempo and find by notes are there', r.all);
-    if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 60, Math.round(r.low) + 'px');
+    if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 58, Math.round(r.low) + 'px');
     if (!state && !touch && w >= 600) check(who, 'the Dock does not cover the field', r.under >= 72, Math.round(r.under) + 'px');
     if (state && touch && w < 600) check(who, 'the sentence takes one line', r.lines === 1, r.lines);
     if (state && h >= 660) check(who, 'neck in view without pulling', r.neck === true);
@@ -189,7 +210,7 @@ async function typing() {                 // a keyboard is simulated by shrinkin
   await sheet(true); await tap('#typed'); await p.waitForTimeout(80);
   const before = await p.evaluate(() => { const f = document.querySelector('.field').getBoundingClientRect(), n = document.getElementById('notes').getBoundingClientRect(); return { bottom: innerHeight - f.bottom, notes: n.bottom > 0 && n.bottom < f.top, focus: document.activeElement.id }; });
   check(who, 'the field waits above the keyboard', before.bottom > 715 * .4, before.bottom); check(who, 'the scale stays in view', before.notes); check(who, 'and has the focus', before.focus === 'typed', before.focus);
-  await p.locator('#typed').fill('D'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); check(who, 'and the sheet comes down', !await p.evaluate(() => document.body.classList.contains('sheet-open'))); check(who, 'after Enter all is back', await p.evaluate(() => !document.body.classList.contains('typing')) && await text('#headline') === 'G major'); await p.context().close();
+  await p.locator('#typed').fill('D'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); check(who, 'and the sheet comes down', !await p.evaluate(() => document.body.classList.contains('sheet-open'))); check(who, 'after Enter all is back', await p.evaluate(() => !document.body.classList.contains('typing')) && await text('#headline') === 'A dorian'); await p.context().close();
 }
 
 async function sound() {

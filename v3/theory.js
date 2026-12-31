@@ -25,6 +25,7 @@ const MAJ = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'D♭', 'A♭', 'E♭', 'B♭
 const MIN = ['A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'E♭', 'B♭', 'F', 'C', 'G', 'D'];
 const posMaj = root => MAJ.findIndex(n => readNote(n).pc === pc(root));
 const posMin = root => MIN.findIndex(n => readNote(n).pc === pc(root));
+const keyOn = (root, mode) => { const m = posMaj(root); return pc(m + [0, 10, 8, 1, 11, 9, 7][mode]); };       // where on the circle its notes live
 
 const Q = {
   maj:  { iv: [0, 4, 7], suf: '' },          min:  { iv: [0, 3, 7], suf: 'm' },
@@ -64,30 +65,40 @@ function scale(k, from = MAJ[k]) {               // seven notes, from the major 
 }
 const SCALES = MAJ.map((_, k) => scale(k));
 const SETS = SCALES.map(s => new Set(s.map(n => n.pc)));
+// Seven notes, seven homes. A key is a place on the circle, k, and which of its notes is home, counted
+// from the major one: 0 is major, 5 is minor, and the other five are the modes.
+const MODES = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
+const IONIAN = 0, DORIAN = 1, PHRYGIAN = 2, LYDIAN = 3, MIXOLYDIAN = 4, AEOLIAN = 5, LOCRIAN = 6;
+const isMinor = mode => [DORIAN, PHRYGIAN, AEOLIAN, LOCRIAN].includes(mode);       // by its third
+const modeOf = pin => pin.mode ?? (pin.minor ? AEOLIAN : IONIAN);                   // songs saved before there were modes say `minor`
+const stepsOf = mode => MAJOR.map((_, i) => pc(MAJOR[(mode + i) % 7] - MAJOR[mode]));
 // Six o'clock has two spellings. F♯ major reads better than G♭; E♭ minor better than D♯.
 const FLAT6 = scale(6, 'G♭');
-const scaleFor = (k, minor, flats) => (k === 6 && (minor || flats) ? FLAT6 : SCALES[k]);
-const tonicOf = (k, minor) => readNote((minor ? MIN : MAJ)[k]).pc;
+const scaleFor = (k, mode, flats) => (k === 6 && (flats || [PHRYGIAN, AEOLIAN, LOCRIAN].includes(mode)) ? FLAT6 : SCALES[k]);
+const tonicOf = (k, mode) => SCALES[k][mode].pc;
+// The notes that set a mode apart from plain major or minor on the same home: the C♯ of E dorian.
+const colour = (k, mode, flats) => { const plain = stepsOf(isMinor(mode) ? AEOLIAN : IONIAN); return stepsOf(mode).map((s, i) => (s === plain[i] ? null : scaleFor(k, mode, flats)[(mode + i) % 7])).filter(Boolean); };
 
 // How a chord belongs to a key: diatonic, or one of the three usual ways out.
-function relate(ch, k, minor, chords) {
-  const set = SETS[k], notes = pcs(ch), t = tonicOf(k, minor), fam = family(ch.q);
+function relate(ch, k, mode, chords) {
+  const set = SETS[k], notes = pcs(ch), t = tonicOf(k, mode), fam = family(ch.q);
   if (notes.every(n => set.has(n))) return { type: 'in', fit: 1 };
-  if (minor) {
+  if (mode === AEOLIAN || mode === DORIAN) {
     const lead = pc(t + 11), ok = notes.every(n => set.has(n) || n === lead);
     // A bare major triad is only heard as V of a minor key once that minor chord is there.
     const clear = DOM.has(ch.q) || fam === 'dim' || !chords || chords.some(c => c.root === t && family(c.q) === 'min');
     if (ok && ((ch.root === pc(t + 7) && fam === 'maj') || (ch.root === lead && fam === 'dim')))
-      return { type: 'harmonic', fit: clear ? .9 : .6 };
+      return { type: 'harmonic', fit: mode === DORIAN ? .7 : clear ? .9 : .6 };
   }
-  const par = minor ? (k + 3) % 12 : (k + 9) % 12;
-  const borrowed = notes.every(n => SETS[par].has(n));
+  // Borrowed: from plain major or plain minor on the same home, whichever this key is not.
+  const from = [isMinor(mode) ? AEOLIAN : IONIAN, isMinor(mode) ? IONIAN : AEOLIAN].filter(m => m !== mode).find(m => { const p = keyOn(t, m); return notes.every(n => SETS[p].has(n)); });
+  const borrowed = from !== undefined;
   const target = pc(ch.root + 5);
   const sec = fam === 'maj' && target !== t && [posMaj(target), posMin(target)].some((p, i) => {
     const d = pc(p - k);
     return d === 0 || d === 1 || d === 11;
   });
-  if (borrowed && !(sec && DOM.has(ch.q))) return { type: 'borrowed', fit: .5 };
+  if (borrowed && !(sec && DOM.has(ch.q))) return { type: 'borrowed', fit: .5, from };
   if (sec) return { type: 'secondary', fit: .45, target };
   return { type: 'out', fit: 0 };
 }
@@ -101,24 +112,33 @@ function findBlues(chords) {
   return null;
 }
 
-const isTonic = (ch, t, minor) => ch.root === t && !DOM.has(ch.q) &&
-  (family(ch.q) === (minor ? 'min' : 'maj') || family(ch.q) === 'open');
+const isTonic = (ch, t, mode) => ch.root === t && (!DOM.has(ch.q) || mode === MIXOLYDIAN) &&       // on G mixolydian, G7 is home
+  (family(ch.q) === (isMinor(mode) ? 'min' : 'maj') || family(ch.q) === 'open');
 
 function rank(chords) {
-  const out = [];
-  for (let k = 0; k < 12; k++) for (const minor of [false, true]) {
-    const t = tonicOf(k, minor), rel = chords.map(c => relate(c, k, minor, chords));
-    let score = rel.reduce((s, r) => s + r.fit, 0) / chords.length, why = '';
-    const last = chords[chords.length - 1];
-    if (chords.some(c => isTonic(c, t, minor))) score += .06;
-    if (isTonic(last, t, minor)) score += .03;
-    if (isTonic(chords[0], t, minor)) { score += .10; why = 'first'; }
-    chords.forEach((c, i) => {
-      if (i && isTonic(c, t, minor) && chords[i - 1].root === pc(t + 7) && family(chords[i - 1].q) === 'maj') { score += .08; why = why || 'cadence'; }
+  const out = [], several = new Set(chords.map(c => c.root)).size > 1, then = i => chords[(i + 1) % chords.length];       // it is a loop
+  // C C7 F: that seventh only pushes to the next chord, it does not make F the key.
+  const passing = i => i > 0 && DOM.has(chords[i].q) && chords[i - 1].root === chords[i].root && !DOM.has(chords[i - 1].q);
+  for (let k = 0; k < 12; k++) for (const mode of [IONIAN, AEOLIAN, DORIAN, MIXOLYDIAN, LYDIAN, PHRYGIAN, LOCRIAN]) {
+    const t = tonicOf(k, mode), here = m => chords.some(c => isTonic(c, tonicOf(k, m), m));
+    const rel = chords.map((c, i) => {
+      const r = relate(c, k, mode, chords), lands = r.type === 'secondary' && i < chords.length - 1 && then(i).root === r.target;
+      return lands ? { ...r, fit: .8 } : r;
     });
-    if (chords.some(c => c.root === pc(t + 7) && DOM.has(c.q))) { score += .05; why = why || 'dominant'; }
-    if (!minor) score += .01;
-    out.push({ k, minor, score, why, rel, full: rel.every(r => r.fit >= .9) });
+    let score = rel.reduce((s, r) => s + r.fit, 0) / chords.length;
+    const last = chords[chords.length - 1];
+    if (here(mode)) score += .06;
+    if (isTonic(last, t, mode)) score += .03;
+    if (isTonic(chords[0], t, mode)) score += .10;
+    chords.forEach((c, i) => {
+      if (i && isTonic(c, t, mode) && chords[i - 1].root === pc(t + 7) && family(chords[i - 1].q) === 'maj' && !passing(i - 1)) score += .08;
+    });
+    if (chords.some((c, i) => c.root === pc(t + 7) && DOM.has(c.q) && !passing(i) && (then(i).root === t || !here(mode)))) score += .05;
+    if (mode === IONIAN) score += .01;
+    // A mode has to earn it: two chords at least, on its own home, and the darker and brighter ones only if
+    // neither the major nor the minor chord of those notes is around to claim the place.
+    if (mode !== IONIAN && mode !== AEOLIAN) score -= several && mode !== LOCRIAN && (mode === DORIAN || mode === MIXOLYDIAN || !here(IONIAN) && !here(AEOLIAN)) ? .085 : .25;
+    out.push({ k, mode, score, rel, full: rel.every(r => r.fit >= .9) });
   }
   return out.sort((a, b) => b.score - a.score);
 }
@@ -131,20 +151,20 @@ function read(chords, pin) {
     const k = posMaj(blues), t = readNote(MAJ[k]);
     const notes = [[0, 0, '1'], [3, 2, '♭3'], [5, 3, '4'], [6, 4, '♭5'], [7, 4, '5'], [10, 6, '♭7']]
       .map(([iv, l, deg]) => ({ pc: pc(t.pc + iv), letter: (t.letter + l) % 7, name: spell(t.letter + l, t.pc + iv), deg, sure: true }));
-    return { blues: true, k, minor: false, scale: SCALES[k], tonic: t.pc, tonicName: MAJ[k], windows: [k], options: [], notes, rel: chords.map(() => ({ type: 'in', fit: 1 })), certain: true };
+    return { blues: true, k, mode: IONIAN, minor: false, scale: SCALES[k], tonic: t.pc, tonicName: MAJ[k], windows: [k], options: [], notes, rel: chords.map(() => ({ type: 'in', fit: 1 })), certain: true };
   }
   const all = rank(chords), full = all.filter(c => c.full);
   const pool = full.length ? full : all.slice(0, 1);
   let best = pool[0];
-  if (pin) best = pool.find(c => c.k === pin.k && c.minor === pin.minor) ||
-    all.find(c => c.k === pin.k && c.minor === pin.minor && (full.length ? full.some(f => f.k === c.k) : c.k === best.k)) || best;
+  if (pin) best = pool.find(c => c.k === pin.k && c.mode === modeOf(pin)) ||
+    all.find(c => c.k === pin.k && c.mode === modeOf(pin) && (full.length ? full.some(f => f.k === c.k) : c.k === best.k)) || best;
   const windows = [...new Set(pool.map(c => c.k))];
   // Alternatives are named in the same mode as the bet, so like meets like.
   const options = windows.filter(k => k !== best.k)
-    .map(k => pool.find(c => c.k === k && c.minor === best.minor) || pool.find(c => c.k === k)).map(({ k, minor }) => ({ k, minor }));
-  const t = tonicOf(best.k, best.minor);
-  const base = scaleFor(best.k, best.minor, chords.some(c => c.flat)), from = base.findIndex(n => n.pc === t);
-  const DEG = best.minor ? ['1', '2', '♭3', '4', '5', '♭6', '♭7'] : ['1', '2', '3', '4', '5', '6', '7'];
+    .map(k => pool.find(c => c.k === k && c.mode === best.mode) || pool.find(c => c.k === k)).map(({ k, mode }) => ({ k, mode }));
+  const t = tonicOf(best.k, best.mode), minor = isMinor(best.mode);
+  const flats = chords.some(c => c.flat), base = scaleFor(best.k, best.mode, flats), from = best.mode;
+  const DEG = stepsOf(best.mode).map((s, i) => ['♭', '', '♯'][s - MAJOR[i] + 1] + (i + 1));
   const heard = new Set(chords.flatMap(pcs));
   const notes = base.map((_, i) => {
     const n = base[(from + i) % 7];
@@ -158,8 +178,10 @@ function read(chords, pin) {
     return { ...n, deg: DEG[i], sure: heard.has(n.pc) || windows.every(k => SETS[k].has(n.pc)), alts: [...new Set(alts)] };
   });
   return {
-    k: best.k, minor: best.minor, tonic: t, tonicName: base[from].name, scale: base, why: best.why,
+    k: best.k, mode: best.mode, minor, flats, tonic: t, tonicName: base[from].name, scale: base,
     windows, options, notes, rel: best.rel, certain: windows.length === 1, fits: !!full.length,
+    // the same notes heard from another home that could just as well be it
+    also: all.filter(c => c.k === best.k && c.mode !== best.mode && c.mode !== IONIAN && c.mode !== AEOLIAN && best.score - c.score < .05).map(({ k, mode }) => ({ k, mode }))[0],
   };
 }
 
@@ -171,7 +193,7 @@ function rootName(ch, ans) {
   const inKey = ans.scale.find(n => n.pc === ch.root);
   if (inKey) return inKey.name;
   if (ans.blues) return fallback;
-  const r = relate(ch, ans.k, ans.minor), t = readNote(ans.tonicName);
+  const r = relate(ch, ans.k, ans.mode), t = readNote(ans.tonicName);
   if (r.type === 'harmonic') return spell(t.letter + 6, ch.root);
   if (r.type === 'secondary') { const x = ans.scale.find(n => n.pc === r.target); return spell(x.letter + 4, ch.root); }
   if (r.type === 'borrowed') { const i = pc(ch.root - t.pc); return spell(t.letter + STEP[i === 8 ? 9 : i], ch.root); }
@@ -207,7 +229,6 @@ function numeral(ch, ans) {
   return (diff < 0 ? '♭' : diff > 0 ? '♯' : '') + n + (f === 'dim' ? '°' : '');
 }
 
-const MODES = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
 const modeOver = (ch, ans) => { const i = ans.scale.findIndex(n => n.pc === ch.root); return i < 0 ? null : MODES[i]; };
 
 // Two chords on the same root, one from each contending key. Your ear decides.
@@ -241,13 +262,22 @@ const NEXT_MIN = {
   8: [[10, 'maj', 'climbs towards home'], [7, 'maj', 'closes it, flamenco style'], [3, 'maj', 'falls a fifth']],
   10: [[0, 'min', 'comes home'], [8, 'maj', 'keeps falling'], [3, 'maj', 'falls a fifth']],
 };
+// A mode lives between its home and the chords that carry its colour. The second is always the way out:
+// the chord where the same notes would settle as plain major.
+const MODAL = {
+  [DORIAN]: [[5, 'maj', 'the bright four'], [10, 'maj', 'one step down, very rock'], [2, 'min', 'one step up']],
+  [PHRYGIAN]: [[1, 'maj', 'half a step up, very flamenco'], [8, 'maj', 'lets some light in'], [10, 'min', 'one step down']],
+  [LYDIAN]: [[2, 'maj', 'floats a step up'], [7, 'maj', 'opens it up'], [11, 'min', 'half a step down']],
+  [MIXOLYDIAN]: [[10, 'maj', 'one step down, very rock'], [5, 'maj', 'drifts away gently'], [7, 'min', 'the soft five']],
+  [LOCRIAN]: [[6, 'maj', 'as far as it gets'], [1, 'maj', 'half a step up'], [10, 'min', 'one step down']],
+};
 const RICH = /7|9|11|13|^m?6/, PLAIN = /add9|^69$/;
 function next(chords, ans) {
   const row = moves(chords, ans);
   if (ans.blues || chords.filter(c => RICH.test(c.q) && !PLAIN.test(c.q)).length * 2 < chords.length) return row;
   // Somebody playing sevenths gets sevenths: major on its own home, dominant everywhere it pulls.
   const has = p => ans.scale.some(n => n.pc === pc(p));
-  return row.map(n => ({ ...n, q: n.q === 'min' ? 'm7' : n.root !== pc(ans.tonic + 7) && has(n.root + 11) ? 'maj7' : '7' }));
+  return row.map(n => ({ ...n, q: n.q === 'min' ? 'm7' : n.q === 'dim' ? 'm7b5' : (n.root !== pc(ans.tonic + 7) || ans.mode === LYDIAN) && has(n.root + 11) ? 'maj7' : '7' }));
 }
 function moves(chords, ans) {
   const last = chords[chords.length - 1], t = ans.tonic;
@@ -256,10 +286,16 @@ function moves(chords, ans) {
     const say = { 0: 'comes home', 5: 'the four, a change of air', 7: 'the five, to turn it around' };
     return go.map(g => ({ root: pc(t + g), q: '7', why: say[g] }));
   }
-  const r = relate(last, ans.k, ans.minor);
+  const r = relate(last, ans.k, ans.mode), home = ans.mode === LOCRIAN ? 'dim' : ans.minor ? 'min' : 'maj';
   if (r.type === 'secondary') {
     const q = posMaj(r.target), d = pc(q - ans.k), maj = d === 0 || d === 1 || d === 11;
-    return [{ root: r.target, q: maj ? 'maj' : 'min', why: 'where it points' }, { root: t, q: ans.minor ? 'min' : 'maj', why: 'comes home' }];
+    return [{ root: r.target, q: maj ? 'maj' : 'min', why: 'where it points' }, { root: t, q: home, why: 'comes home' }];
+  }
+  if (MODAL[ans.mode]) {
+    const go = MODAL[ans.mode].filter(([d]) => pc(t + d) !== last.root), major = ans.scale[0].pc, stay = last.root === t ? [] : [[0, home, 'comes home']];
+    // Dm7 G7 may be the whole groove or the run-up to Cmaj7: after that seventh, the landing goes first.
+    const land = DOM.has(last.q) && last.root === pc(major + 7) && last.root !== t ? [[pc(major - t), 'maj', 'lands as plain major']] : [];
+    return [...land, ...stay, ...go.filter(([d]) => !land.length || d !== land[0][0])].slice(0, 3).map(([d, q, why]) => ({ root: pc(t + d), q, why }));
   }
   const table = ans.minor ? NEXT_MIN : NEXT_MAJ;
   const row = table[pc(last.root - t)] || [[0, ans.minor ? 'min' : 'maj', 'comes home'], [7, 'maj', 'brings the tension back']];
@@ -311,4 +347,4 @@ function identify(midis) {
   return out.sort((a, b) => a.rank - b.rank);
 }
 
-export { pc, spell, readNote, MAJ, MIN, posMaj, posMin, Q, DOM, family, pcs, SCALES, SETS, tonicOf, relate, read, rootName, bassName, chordName, tones, scaleOver, scaleFor, numeral, modeOver, tieBreak, next, parse, identify };
+export { pc, spell, readNote, MAJ, MIN, posMaj, posMin, keyOn, Q, DOM, family, pcs, SCALES, SETS, MODES, IONIAN, AEOLIAN, isMinor, modeOf, colour, tonicOf, relate, read, rootName, bassName, chordName, tones, scaleOver, scaleFor, numeral, modeOver, tieBreak, next, parse, identify };

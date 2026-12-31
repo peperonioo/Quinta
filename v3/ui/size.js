@@ -32,14 +32,15 @@ export function fit() {
 }
 
 // Everything is drawn for the height there is, and that height changes: Safari's bars come and go, and on
-// a cold start they arrive after the first drawing without any resize event. So the screen itself is watched.
+// a cold start they arrive after the first drawing without any resize event. So the screen itself is watched,
+// and `main` too, which starts under the notch: the first time it opens, an installed app says there is none.
 let sized = 0, seen = '';
 export function resized() {
   cancelAnimationFrame(sized);
   sized = requestAnimationFrame(() => {
-    const now = `${page.clientWidth} ${high()} ${devicePixelRatio}`;
+    const now = `${page.clientWidth} ${high()} ${devicePixelRatio} ${getComputedStyle(body).getPropertyValue('--fixed')}`;
     if (now === seen || ui.typing || document.activeElement?.matches('input:not([type=checkbox])')) return;
     seen = now; fit(); render(); Light.fit();
   });
 }
-addEventListener('resize', resized); new ResizeObserver(resized).observe($('light'));
+addEventListener('resize', resized); { const eye = new ResizeObserver(resized); eye.observe($('light')); eye.observe(document.querySelector('main'), { box: 'border-box' }); }

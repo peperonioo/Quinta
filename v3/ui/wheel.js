@@ -98,7 +98,7 @@ export function drawWheel() {
     nm.style.fontSize = `${(ring ? 46 : 60) * Math.min(1, (st.latin ? (ring ? 2.5 : 2.2) : ring ? 3.4 : 2.6) / label.length)}px`;
     g.classList.toggle('near', !!near); g.classList.toggle('now', id === now); g.classList.toggle('house', id === house); g.classList.toggle('used', used.has(id));
     g.classList.toggle('maybe', !!ui.ans && !near && ui.ans.windows.some(k => inKey(p, k)));
-    hit.setAttribute('aria-label', `${label.replace(/m$|°$/, '')} ${tooth ? 'diminished' : mode(ring)}`);
+    hit.setAttribute('aria-label', `${label.replace(/m$|°$/, '')} ${tooth ? 'diminished' : ring ? 'minor' : 'major'}`);
   });
 
   // The hub is a third ring: the chord in your hands, and round it every type it can be. The plain
