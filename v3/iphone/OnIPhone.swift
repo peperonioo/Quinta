@@ -7,7 +7,7 @@ final class OnIPhone: XCTestCase {
     let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), quinta = XCUIApplication(bundleIdentifier: "com.apple.webapp")
     var app: XCUIApplication!, place = ""
 
-    override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
+    override func setUp() { continueAfterFailure = true; if XCUIDevice.shared.orientation.isLandscape { XCUIDevice.shared.orientation = .portrait } }
 
     // ── small tools
     func check(_ what: String, _ pass: Bool, _ saw: String = "") {
