@@ -61,7 +61,7 @@ jobs:
       - run: npm ci && node v3/build.mjs
 
       - name: Test on an iPhone          # a simulator just made can stumble: it gets a second go, on a new one
-        run: node v3/test-iphone.mjs || node v3/test-iphone.mjs
+        run: node v3/test-iphone.mjs || PHOTOS=second-go node v3/test-iphone.mjs
 
       - uses: actions/upload-artifact@v4
         if: always()

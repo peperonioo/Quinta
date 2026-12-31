@@ -46,7 +46,9 @@ final class OnIPhone: XCTestCase {
         if !reads("What are you playing?", 40) { safari.terminate(); rest(2); safari.launch(); rest(3); safari.open(page) }        // the first launch of a new iPhone can get lost
         try need("opens", reads("What are you playing?", 60))
         photo("start")
-        button("A minor").tap(); check("a tap on the circle answers", reads("Most likely")); fits("one chord")
+        button("A minor").tap(); let answers = reads("Most likely"); var again = ""
+        if !answers { button("A minor").tap(); again = "and a second tap \(reads("Most likely") ? "does" : "does not either")" }        // still a failure, but one that says where to look
+        check("a tap on the circle answers", answers, again); fits("one chord")
         button("F major").tap(); button("C major").tap(); fits("three chords");
         button("Play").tap(); check("plays", button("Stop").waitForExistence(timeout: 15)); button("Stop").tap(); check("stops", button("Play").waitForExistence(timeout: 15))
         button("Show more").tap(); rest(); button("Clear").tap(); check("Clear empties it", reads("What are you playing?"))
@@ -88,11 +90,13 @@ final class OnIPhone: XCTestCase {
         let field = app.webViews.textFields["Type chords"].firstMatch
         if finger { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { field.tap() }
         rest(2); let tip = app.buttons["Continue"].firstMatch; if tip.exists { tip.tap(); rest() }        // a new iPhone explains its keyboard first
-        let tall = app.windows.firstMatch.frame.height, f = field.frame; check("the field sits right on the keyboard", f.width > 300 && f.maxY > tall * 0.4 && f.maxY < tall * 0.62, "\(f) of \(tall)"); check("what you are playing stays in view", app.webViews.buttons["Songs and settings"].firstMatch.isHittable)
+        let tall = app.windows.firstMatch.frame.height        // the keyboard of iOS 26 is lower than the one of iOS 27
+        let up = until(15) { let f = field.frame; return f.width > 300 && f.maxY > tall * 0.4 && f.maxY < tall * 0.66 }; check("the field sits right on the keyboard", up, "\(field.frame) of \(tall)"); check("what you are playing stays in view", app.webViews.buttons["Songs and settings"].firstMatch.isHittable)
         let keys = app.keyboards.firstMatch; if app == safari { check("the keyboard comes up", keys.exists) }
+        if keys.exists { check("and is not under it", field.frame.maxY <= keys.frame.minY + 1, "\(field.frame) under \(keys.frame)") }
         photo("typing"); field.typeText(chords + "\n"); rest(1)
-        check("what you type is played", button(first).exists || button("Remove " + first).exists, app.webViews.buttons.allElementsBoundByIndex.map(\.label).suffix(12).joined(separator: ", "))
-        check("the keyboard goes away", !keys.exists)
+        check("what you type is played", until(20) { button(first).exists || button("Remove " + first).exists }, app.webViews.buttons.allElementsBoundByIndex.map(\.label).suffix(12).joined(separator: ", "))
+        check("the keyboard goes away", until(15) { !keys.exists })
     }
     func turn() {
         XCUIDevice.shared.orientation = .landscapeLeft; rest(1.5); fits("lying down", app == safari ? ["Play", "Songs and settings"] : ["Play", "Songs and settings", "Guitar", "Piano", "Triads"])        // Safari leaves so little height that the neck waits in the sheet

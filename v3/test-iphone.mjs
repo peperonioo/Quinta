@@ -3,10 +3,10 @@
 // It makes its own iPhone and deletes it at the end. Photos of every step stay in iphone-photos/
 // (KEEP=1 leaves the iPhone there, to look around).
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { fileURLToPath } from 'node:url'; import { execFileSync, spawn } from 'node:child_process';
-const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), photos = path.join(root, 'iphone-photos'), work = fs.mkdtempSync(path.join(os.tmpdir(), 'quinta-iphone-'));
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), photos = path.join(root, 'iphone-photos', process.env.PHOTOS || ''), work = fs.mkdtempSync(path.join(os.tmpdir(), 'quinta-iphone-'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 fs.cpSync(path.join(root, 'dist-v3'), path.join(work, 'v3'), { recursive: true });        // its own copy: a build halfway through changes nothing
-fs.rmSync(photos, { recursive: true, force: true }); fs.mkdirSync(photos);
+fs.rmSync(photos, { recursive: true, force: true }); fs.mkdirSync(photos, { recursive: true });
 
 // The same folders as GitHub Pages. The test can ask it to go dark, to see what the phone does without signal.
 let dark = false;
