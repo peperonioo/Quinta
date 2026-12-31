@@ -17,7 +17,8 @@ function serve() {
   return new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s)));
 }
 const at = s => `http://127.0.0.1:${s.address().port}/Quinta/`, srv = await serve(), BASE = at(srv), URL3 = BASE + 'v3/';
-const browser = await chromium.launch({ headless: true, ...(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : { channel: 'chrome' }) });
+// Sound goes nowhere, but its clock runs: a computer whose speakers are stuck would stop it.
+const browser = await chromium.launch({ headless: true, args: ['--disable-audio-output'], ...(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : { channel: 'chrome' }) });
 let ok = 0; const failed = [];
 const check = (who, what, pass, saw = '') => { if (pass) ok++; else { failed.push(`${who}: ${what} ${saw}`); console.log('  FAIL', who, '·', what, saw); } };
 
@@ -217,6 +218,18 @@ async function typing() {                 // a keyboard is simulated by shrinkin
   await p.locator('#typed').fill('D'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); check(who, 'and the sheet comes down', !await p.evaluate(() => document.body.classList.contains('sheet-open'))); check(who, 'after Enter all is back', await p.evaluate(() => !document.body.classList.contains('typing')) && await text('#headline') === 'A dorian'); await p.context().close();
 }
 
+// A phone that gives no sound (a call, a broken output) still has to say what you are playing.
+async function deaf() {
+  for (const how of ['no web audio', 'no way to start it']) {
+    const c = await browser.newContext({ viewport: { width: 402, height: 714 }, hasTouch: true, isMobile: true });
+    await c.addInitScript(h => { window.AudioContext = window.webkitAudioContext = h === 'no web audio' ? undefined : function () { throw new DOMException('no output', 'InvalidStateError'); }; }, how);
+    const who = `sound · ${how}`, p = await open(402, 714, { touch: true, ctx: c }), { tap, cell, bars, type } = hands(p, true, who);
+    await cell(1, 0); check(who, 'a tap on the circle answers', await bars() === 'Am', await bars()); check(who, 'with its key', /A\s*minor/.test(await p.locator('#answer').innerText()));
+    await type('F C G'); check(who, 'typing too', await bars() === 'Am,F,C,G', await bars());
+    await tap('#play'); await p.waitForTimeout(400); check(who, 'the loop runs', await p.evaluate(() => document.body.classList.contains('playing'))); await tap('#play'); check(who, 'and stops', !await p.evaluate(() => document.body.classList.contains('playing')));
+    check(who, 'without errors', !p.errs.length, p.errs.join(' ; ')); await c.close();
+  }
+}
 async function sound() {
   const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(() => { const go = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination) { window.meter = this.context.createAnalyser(); meter.fftSize = 32768; go.call(this, meter); } return go.call(this, to, ...a); }; });
   const p = await open(1280, 720, { ctx: c }), who = 'sound'; await p.waitForTimeout(900);
@@ -266,7 +279,7 @@ async function update() {                 // a new version arrives while the app
 }
 
 const start = Date.now(), run = async (n, f) => { try { await f(); } catch (e) { failed.push(`${n}: ${e.message}`); console.log('  FAIL', n, e.message.split('\n')[0]); } };
-const parts = { desktop: () => flow(false), phone: () => flow(true), audit: () => audit(false), 'audit phone': () => audit(true), phones, songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound, offline, update }, only = process.argv.slice(2);
+const parts = { desktop: () => flow(false), phone: () => flow(true), audit: () => audit(false), 'audit phone': () => audit(true), phones, songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound: async () => { await sound(); await deaf(); }, offline, update }, only = process.argv.slice(2);
 const wanted = n => !only.length || only.includes(n);
 const LAST = ['sizes', 'phones', 'update'];               // these fill the machine by themselves
 await Promise.all(Object.entries(parts).filter(([n]) => !LAST.includes(n) && wanted(n)).map(([n, f]) => run(n, f)));

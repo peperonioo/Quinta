@@ -11,9 +11,10 @@ const bank = { piano: null, guitar: null };
 const VOLUME = .5;                 // the whole app, 6 dB down
 let ctx, out, tag, lost, live = new Set();
 
-// Built while the page is idle, so the first tap only has to switch it on.
-function ready() {
-  if (ctx) return;
+// Built while the page is idle, so the first tap only has to switch it on. A phone that cannot give any
+// sound right now still has to answer: the chord and its scale come first, and the next tap tries again.
+function ready() { if (!ctx) try { build(); } catch { ctx = null; } }
+function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const soft = ctx.createDynamicsCompressor();
   soft.threshold.value = -16; soft.ratio.value = 3;
@@ -32,9 +33,9 @@ function ready() {
 }
 function wake() {
   ready();
-  if (ctx.state === 'running') return;
+  if (!ctx || ctx.state === 'running') return;
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-  ctx.resume(); tag?.play().catch(() => {});
+  ctx.resume().catch(() => {}); tag?.play().catch(() => {});
 }
 // Coming back from another app, iPhones say "running" and stay mute. Going to sleep
 // on the way out makes the next tap wake it up for real.
@@ -42,7 +43,7 @@ function sleep() { if (ctx?.state === 'running') ctx.suspend(); }
 const url = (inst, n) => `${ROOT}${inst}/${n}.mp3`;
 function load(inst) {
   if (bank[inst] || location.protocol === 'file:') return;
-  ready();
+  ready(); if (!ctx) return;
   const b = bank[inst] = {};
   let missed = 0;
   SETS[inst].forEach(n => fetch(url(inst, n)).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
@@ -70,7 +71,7 @@ function note(inst, m, at, dur, vol) {
   const v = { src, g }; live.add(v); src.onended = () => live.delete(v);
 }
 function chord(inst, midis, at, dur, vol = .5) {
-  wake(); load(inst);
+  wake(); load(inst); if (!ctx) return;
   const t = at ?? ctx.currentTime + .01, gap = inst === 'guitar' ? .021 : .004;
   midis.forEach((m, i) => note(inst, m, t + i * gap, dur, vol * (inst === 'guitar' ? .95 : 1.13)));       // the piano was recorded much softer
 }
@@ -78,6 +79,6 @@ function hush() {
   if (!ctx) return;
   live.forEach(v => { v.g.gain.cancelScheduledValues(ctx.currentTime); v.g.gain.setTargetAtTime(0, ctx.currentTime, .04); try { v.src.stop(ctx.currentTime + .25); } catch {} });
 }
-const now = () => ctx.currentTime, onLost = fn => { lost = fn; };
+const now = () => ctx ? ctx.currentTime : performance.now() / 1000, onLost = fn => { lost = fn; };
 
 export { ready, wake, sleep, load, keep, chord, hush, now, onLost };
