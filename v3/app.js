@@ -297,7 +297,7 @@
     if (DESK.matches) {
       gap = between(25, H * .027, 36); nums = true; inner = Math.min(W - 32, 1560) - 32 - 212; page.style.removeProperty('--w'); set('--neck', gap * 6 + 18 + 'px');
     } else {
-      const rest = 18 + 56 + 52 + px(body, 'scrollPaddingBottom'), free = H - px(document.querySelector('main'), 'paddingTop') - 98 - rest - 4;
+      const rest = 18 + 56 + 52 + px(body, 'scrollPaddingBottom'), free = H - px(document.querySelector('main'), 'paddingTop') - 102 - rest - 4;
       if (LAND.matches) {
         const left = px(body, 'scrollPaddingLeft'), w = Math.min((H - 16) / 1.04, (W - left) * .43); set('--w', w + 'px');
         nums = free > 6 * 20 + 17; gap = between(17, (free - (nums ? 17 : 2)) / 6, 25); inner = W - left - w - 26 - px(body, 'scrollPaddingRight') - 24;
