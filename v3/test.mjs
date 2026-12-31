@@ -31,13 +31,17 @@ async function open(w, h, { touch = false, state, songs, url = URL3, ctx } = {})
   p.on('pageerror', e => p.errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); });
   p.on('request', q => { if (/^https?:/.test(q.url()) && !q.url().startsWith(BASE)) p.away.push(q.url()); });
   if (state || songs) await p.addInitScript(([a, b]) => { if (sessionStorage.seen) return; sessionStorage.seen = 1; if (a) localStorage.setItem('quinta3', JSON.stringify(a)); if (b) localStorage.setItem('quinta3:songs', JSON.stringify(b)); }, [state, songs]);
+  if (process.env.SLOW) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW });       // SLOW=6 here is about what GitHub's machines are
   await p.goto(url); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(350);
   return p;
 }
 function hands(p, touch, who) {
   const at = async (x, y) => { touch ? await p.touchscreen.tap(x, y) : await p.mouse.click(x, y); await p.waitForTimeout(90); };
   const tap = async s => {                 // a tap only counts if nothing covers the control
-    await p.locator(s).first().waitFor({ timeout: 5000 }).catch(() => {}); let b = await p.locator(s).first().boundingBox(); for (let n = 0; b && n < 20; n++) { await p.waitForTimeout(30); const c = await p.locator(s).first().boundingBox(); if (c && c.x === b.x && c.y === b.y) break; b = c; }       // and once it has stopped moving
+    await p.locator(s).first().waitFor({ timeout: 5000 }).catch(() => {}); await p.locator(s).first().evaluate(async e => {       // and once it has stopped moving, in frames really drawn: on a slow machine a scroll starts late
+      const at = () => { const r = e.getBoundingClientRect(); return `${r.x} ${r.y} ${r.width}`; }, frame = () => new Promise(requestAnimationFrame);
+      for (let was = '', same = 0, end = performance.now() + 3000; same < 4 && performance.now() < end;) { await frame(); const now = at(); same = now === was ? same + 1 : 0; was = now; }
+    }).catch(() => {}); const b = await p.locator(s).first().boundingBox();
     if (!b) throw Error(`${who}: not on screen: ${s}`);
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     check(who, `nothing covers ${s}`, await p.evaluate(([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!e && (!!e.closest(s) || !!document.querySelector(s)?.contains(e)); }, [x, y, s]));
