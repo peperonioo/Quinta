@@ -2,7 +2,15 @@
    Colours are full strength and the controls are glass, tinted by what is behind them.
    Colour is information. Vermilion: what sounds now. Cobalt: where you can go
    (the scale, the next chord). Lilac: home. Nothing else may use them. */
+/* The measures that have to add up to the screen. Each is written once, in this file: ui/size.js reads these
+   two, already in pixels, and shares out what is left between the circle and the strings. */
+@property --fixed { syntax: '<length>'; inherits: true; initial-value: 0px; }        /* a phone, minus the circle and the neck */
+@property --board { syntax: '<length>'; inherits: true; initial-value: 0px; }        /* how wide the neck can be */
 :root {
+  --bar: 48px; --tool: 44px; --grab: 18px; --space: 8px;       /* the chords · any other control · the handle of the sheet · between rows */
+  --answer: 102px; --try: 20px;                                /* the scale on a phone · the line under the circle */
+  --over: .024; --under: .018;                                 /* parts of the circle: the lit cell stands out above, the blue disc below */
+  --field: calc(var(--tool) + 18px);                           /* the deck when it is only a field */
   color-scheme: dark;
   --ink: #0d0a09; --ivory: #f8edda; --soft: #c6bcad; --line: #37302d;
   --cell: #1b1614; --button: rgba(255, 246, 235, .1); --button-on: rgba(255, 246, 235, .24);       /* record, deck, controls */
@@ -143,12 +151,12 @@ h2 b { font-weight: 400; color: var(--home); }
 .ready #deck { transition: height .5s var(--glide), width .5s var(--glide), left .5s var(--glide), border-radius .5s var(--glide), bottom .5s var(--glide); }
 #deck.pulling { transition: none !important; }
 .line, .tools, .more, #marking { display: flex; align-items: center; gap: 10px; }
-#play { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(170deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%) var(--now); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.14); transition: transform .4s var(--spring); }
+#play { flex: none; width: var(--bar); height: var(--bar); border-radius: 50%; display: grid; place-items: center; background: linear-gradient(170deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%) var(--now); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.14); transition: transform .4s var(--spring); }
 #play:active { transform: scale(.9); }
 #play svg { width: 24px; fill: #160a06; } #play .halt, .playing #play .go { display: none; } .playing #play .halt { display: block; }
 #chips { flex: 1; min-width: 0; display: flex; gap: 4px; padding: 0 20px 0 0; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 20px), transparent); list-style: none; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 #chips::-webkit-scrollbar { display: none; }
-#chips li { position: relative; flex: none; display: flex; align-items: stretch; height: 48px; border-radius: 17px; transition: background .2s; }
+#chips li { position: relative; flex: none; display: flex; align-items: stretch; height: var(--bar); border-radius: 17px; transition: background .2s; }
 #chips .name { display: grid; align-content: center; justify-items: center; min-width: 50px; padding: 0 11px; font: 400 var(--b)/1.05 var(--serif); }
 #chips small { font: 500 var(--xs)/1.1 var(--ui); color: var(--soft); }
 #chips .sel { background: var(--now); color: #1c0a04; }
@@ -158,12 +166,12 @@ h2 b { font-weight: 400; color: var(--home); }
 .playing #chips .sel .name { padding-bottom: 7px; } #chips i { position: absolute; inset: auto 10px 3px; height: 3px; opacity: 0; background: repeating-linear-gradient(90deg, #1c0a04 0 calc(25% - 3px), transparent 0 25%); }       /* one mark per beat, while it plays */
 #chips .undo { background: var(--button); box-shadow: var(--rim); } #chips .undo .name { font: 500 var(--s) var(--ui); padding: 0 14px; }
 #chips .x svg { width: 11px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.soft, .step, .field, .seg { height: 44px; border-radius: 22px; background: var(--button); box-shadow: var(--rim); }
+.soft, .step, .field, .seg { height: var(--tool); border-radius: calc(var(--tool) / 2); background: var(--button); box-shadow: var(--rim); }
 .soft { padding: 0 17px; white-space: nowrap; font-weight: 500; font-size: var(--s); }
 .soft:active { background: var(--button-on); }
 .step { display: flex; align-items: center; font-size: var(--s); font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .step:empty { display: none; }
-.step button { width: 44px; height: 44px; display: grid; place-items: center; }
+.step button { width: 44px; height: 100%; display: grid; place-items: center; }
 .step svg { width: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .step small { font-size: var(--xs); color: var(--soft); font-weight: 400; }
 .field { flex: 1; min-width: 0; display: flex; cursor: text; }
@@ -182,7 +190,7 @@ h2 b { font-weight: 400; color: var(--home); }
 #clear:empty { display: none; }
 #marking:empty { display: none; }
 #marking span { flex: 1; font-size: var(--m); }
-.use { flex: 1; height: 48px; border-radius: 24px; background: linear-gradient(170deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%) var(--now); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55); color: #160a06; font: 400 var(--b)/1 var(--serif); }
+.use { flex: 1; height: var(--bar); border-radius: calc(var(--bar) / 2); background: linear-gradient(170deg, rgba(255,255,255,.28), rgba(255,255,255,0) 52%) var(--now); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.55); color: #160a06; font: 400 var(--b)/1 var(--serif); }
 #grab { display: none; }
 /* a strip of tape with a word on it, stuck right above the thing it talks about */
 #say { position: fixed; z-index: 6; max-width: min(340px, 100vw - 24px); padding: 7px 13px 8px; border-radius: 5px; background: var(--ivory); color: #160a06; font-size: var(--s); font-weight: 550; line-height: 1.25; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s, visibility .16s; }
@@ -212,7 +220,7 @@ h2 b { font-weight: 400; color: var(--home); }
 
 /* ═════ desktop: scale on the left, circle in the middle, next chord on the right ═════ */
 @media (min-width: 1000px) and (min-height: 600px) {
-  :root { --deck: calc(86px + var(--neck, 168px)); --w: min(var(--tall) - var(--deck) - 56px, 46vw, 760px); --big: clamp(54px, 5.7vw, 104px);
+  :root { --deck: calc(var(--bar) + 38px + var(--neck, 168px)); --wide: min(100vw - 32px, 1560px); --board: calc(var(--wide) - 32px - 212px); --w: min(var(--tall) - var(--deck) - 56px, 46vw, 760px); --big: clamp(54px, 5.7vw, 104px);
     /* At the start the circle and the field under it are one group in the middle of the window. It stays
        84px off the bottom edge: in full screen the Mac's Dock comes up there, over whatever you reach for. */
     --low: max(84px, (var(--tall) - 1.1 * var(--w) - 90px) / 2); }
@@ -242,24 +250,25 @@ h2 b { font-weight: 400; color: var(--home); }
   .tie button { margin-left: 14px; } .flow button:nth-child(1) { margin-left: 6px; } .flow button:nth-child(2) { margin-left: 22px; } .flow button:nth-child(3) { margin-left: 4px; }
   .tries { padding-left: 74px !important; }
 
-  #deck { bottom: 28px; left: calc(50% - min(50% - 16px, 780px)); width: min(100% - 32px, 1560px); height: var(--deck); border-radius: 32px; padding: 13px 16px; display: grid; grid-template: auto 1fr / 196px minmax(0, 1fr) auto; grid-template-areas: "line line more" "tools board board"; column-gap: 16px; row-gap: 12px; align-items: center; }
+  #deck { bottom: 28px; left: calc(50% - var(--wide) / 2); width: var(--wide); height: var(--deck); border-radius: 32px; padding: 13px 16px; display: grid; grid-template: auto 1fr / 196px minmax(0, 1fr) auto; grid-template-areas: "line line more" "tools board board"; column-gap: 16px; row-gap: 12px; align-items: center; }
   /* What belongs to the neck stands beside it; what belongs to the song goes on top. */
   .line { grid-area: line; min-width: 0; } .more { grid-area: more; } .more .field { flex: none; width: clamp(150px, 17vw, 300px); } .tools { grid-area: tools; align-self: start; flex-direction: column; align-items: stretch; gap: 8px; } .tools .seg button { min-width: 0; } #voicing output { flex: 1; } #voicing button { width: 38px; } #board { grid-area: board; align-self: start; } #marking { grid-area: line / line / line / more; } #marking span { flex: none; } .use { flex: none; padding: 0 26px; }
-  .empty:not(.marking) #deck { left: calc(50% - 260px); width: 520px; height: 62px; padding: 9px; border-radius: 31px; bottom: var(--low); grid-template: auto / 1fr; grid-template-areas: "more"; }
+  .empty:not(.marking) #deck { left: calc(50% - 260px); width: 520px; height: var(--field); padding: 9px; border-radius: 31px; bottom: var(--low); grid-template: auto / 1fr; grid-template-areas: "more"; }
   .empty:not(.marking) .more .field { flex: 1; width: auto; }
 }
 @media (min-width: 1000px) and (max-width: 1240px) { .soft { padding: 0 13px; } .tempo button { width: 38px; } #answer { padding: 0 20px 0 28px; } #next { padding: 0 20px 0 18px; } .tries { padding-left: 50px !important; } }
 
 /* ═════ phone and tablet: the circle is the map, the deck is the sheet ═════ */
 @media (max-width: 999.9px), (max-height: 599.9px) {
-  :root { --w: min(100vw - 20px, 300px); }       /* app.js gives it its real size: see fit() */
-  body { --top: max(10px, env(safe-area-inset-top)); }
+  :root { --w: min(100vw - 20px, 300px); }       /* ui/size.js gives it its real size */
+  body { --top: max(10px, env(safe-area-inset-top)); --wide: min(100vw, 860px); --board: calc(var(--wide) - 24px);
+    --fixed: calc(var(--top) + var(--answer) + var(--try) + var(--grab) + var(--bar) + var(--tool) + 2 * var(--space) + var(--edge) + 4px); }
   main { display: flex; flex-direction: column; align-items: center; padding-top: var(--top); }
   body:not(.empty) .brand { visibility: hidden; }
   header { inset: var(--top) 14px auto; }
   #answer { width: min(100%, 680px); padding: 0 18px; }
-  body:not(.empty) #answer { height: 102px; }
-  .disc { margin: calc(var(--w) * .024) 0 calc(var(--w) * .018); }        /* room for the lit cell above and the blue disc below */
+  body:not(.empty) #answer { height: var(--answer); }
+  .disc { margin: calc(var(--w) * var(--over)) 0 calc(var(--w) * var(--under)); }        /* room for the lit cell above and the blue disc below */
   .more { transition: opacity .2s; } body:not(.sheet-open):not(.empty):not(.typing) #deck:not(.pulling) .more { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
   #answer > div:first-child { min-height: 63px; padding-right: 48px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; column-gap: 12px; }
   #reason { grid-area: 2 / 1 / auto / -1; } body:not(.empty) #reason { margin-right: -48px; } .latin:not(.empty) h2 { font-size: min(36px, 8.7vw); } .empty h2 { grid-column: 1 / -1; }
@@ -278,24 +287,23 @@ h2 b { font-weight: 400; color: var(--home); }
   .tie button, .flow button { width: 58px; height: 58px; margin-top: -40px; }
   .flow button:nth-child(3), .tie button > span, .flow button > span { display: none; }
   .tie b, .flow b { width: 58px; height: 58px; font-size: var(--b) !important; } .tie b.long, .flow button:nth-child(n) b.long { font-size: var(--a) !important; letter-spacing: -.03em; }
-  .tie p, .flow p { text-align: center; font-size: var(--s); height: 20px; line-height: 20px; padding: 0 60px; white-space: nowrap; }
+  .tie p, .flow p { text-align: center; font-size: var(--s); height: var(--try); line-height: var(--try); padding: 0 60px; white-space: nowrap; }
   .tries p { text-align: center; font-size: var(--s); margin: 16px 0 9px; }
   .tries div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .tries button { height: 44px; gap: 9px; padding: 0 15px; } .tries button b { font-size: var(--a); }
   #next.tries { width: min(100%, 580px); padding: 0 12px; }
 
-  #deck { left: max(0px, 50% - 430px); width: min(100%, 860px); bottom: var(--sink); border-radius: 30px 30px 0 0; padding: 0 12px var(--edge); }
-  #grab { display: grid; place-items: center; width: 100%; height: 18px; touch-action: none; position: relative; cursor: grab; }
+  #deck { left: calc(50% - var(--wide) / 2); width: var(--wide); bottom: var(--sink); border-radius: 30px 30px 0 0; padding: 0 12px var(--edge); }
+  #grab { display: grid; place-items: center; width: 100%; height: var(--grab); touch-action: none; position: relative; cursor: grab; }
   #grab::after { content: ''; position: absolute; inset: 0 0 -6px; } #grab i { width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .34); }
-  .line { height: 48px; margin-bottom: 8px; touch-action: pan-x; }
-  #marking { height: 48px; margin-bottom: 8px; }
-  .tools { margin-top: 8px; justify-content: space-between; gap: 8px; } #voicing { margin-left: auto; }
+  :is(.line, #marking) { height: var(--bar); margin-bottom: var(--space); } .line { touch-action: pan-x; }
+  .tools { margin-top: var(--space); justify-content: space-between; gap: 8px; } #voicing { margin-left: auto; }
   .more { margin-top: 12px; flex-wrap: wrap; } .more .field { flex: 1 0 100%; } #find { flex: 1; }
-  .empty:not(.marking) #deck { left: max(12px, 50% - 260px); width: min(100% - 24px, 520px); height: 62px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--sink)); border-radius: 31px; padding: 9px; }
+  .empty:not(.marking) #deck { left: max(12px, 50% - 260px); width: min(100% - 24px, 520px); height: var(--field); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--sink)); border-radius: 31px; padding: 9px; }
   .empty:not(.marking) .more { margin: 0; flex-wrap: nowrap; } .empty:not(.marking) .more .field { flex: 1 1 0; } .empty:not(.marking) #find { flex: none; }
   .empty:not(.marking) #grab { display: none; }
   /* typing: only the field, right above the keyboard */
-  .typing #deck, .empty.typing:not(.marking) #deck { left: max(8px, 50% - 260px); width: min(100% - 16px, 520px); height: 62px; bottom: calc(var(--kb, 0px) + 8px); padding: 9px; border-radius: 31px; }
+  .typing #deck, .empty.typing:not(.marking) #deck { left: max(8px, 50% - 260px); width: min(100% - 16px, 520px); height: var(--field); bottom: calc(var(--kb, 0px) + 8px); padding: 9px; border-radius: 31px; }
   .typing :is(#grab, .line, .tools, #board, .tempo, #find, #clear) { display: none !important; } .typing .more { margin: 0 !important; }
   .typing #next, .naming :is(#next, #deck) { visibility: hidden; } .typing main { opacity: 1 !important; }
   .ready main { transition: filter .35s, opacity .35s; } :is(.sheet-open, .marking) main { opacity: .45; }
@@ -324,11 +332,11 @@ h2 b { font-weight: 400; color: var(--home); }
 @media (max-width: 599.9px) and (max-height: 599.9px) { .tries { display: none; } }       /* the smallest iPhone with Safari's bars: circle and field, nothing else fits */
 /* a phone lying down: the circle on one side, the scale and the instrument on the other */
 @media (max-height: 599.9px) and (min-width: 600px) {
-  body { --top: 8px; --side: env(safe-area-inset-left); }
-  main { display: grid; grid-template-columns: var(--w) minmax(0, 1fr); column-gap: 26px; padding: var(--top) max(14px, env(safe-area-inset-right)) 0 max(8px, var(--side)); align-content: start; }
-  #voicing span { display: none; } .disc { grid-area: 1 / 1; } #answer { grid-area: 1 / 2; width: auto; padding: 0; align-self: start; } header { left: calc(var(--w) + 34px + var(--side)); } #next { grid-area: 1 / 1; align-self: end; } .tie p, .flow p { display: none; } .tie button, .flow button { margin-top: -62px; }
+  body { --top: 8px; --side: max(8px, env(safe-area-inset-left)); --wide: calc(100vw - var(--w) - 14px - var(--side) - max(2px, env(safe-area-inset-right) - 12px)); --fixed: calc(var(--top) + var(--answer) + var(--grab) + var(--bar) + var(--tool) + 2 * var(--space) + var(--edge) + 4px); }
+  main { display: grid; grid-template-columns: var(--w) minmax(0, 1fr); column-gap: 26px; padding: var(--top) max(14px, env(safe-area-inset-right)) 0 var(--side); align-content: start; }
+  #voicing span { display: none; } .disc { grid-area: 1 / 1; } #answer { grid-area: 1 / 2; width: auto; padding: 0; align-self: start; } header { left: calc(var(--w) + 26px + var(--side)); } #next { grid-area: 1 / 1; align-self: end; } .tie p, .flow p { display: none; } .tie button, .flow button { margin-top: -62px; }
   .empty #answer > div:first-child { padding-top: 52px; } #next.tries { grid-area: 1 / 2; align-self: end; width: auto; padding: 0; margin-bottom: 78px; } .tries p { text-align: left; margin: 0 0 9px; } .tries div { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; }
-  #deck, .empty:not(.marking) #deck { left: calc(var(--w) + 14px + max(8px, var(--side))); width: calc(100% - var(--w) - 14px - max(8px, var(--side)) - max(2px, env(safe-area-inset-right) - 12px)); }
+  #deck, .empty:not(.marking) #deck { left: calc(var(--w) + 14px + var(--side)); width: var(--wide); }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; } }

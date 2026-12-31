@@ -4,7 +4,7 @@ import * as Shapes from '../shapes.js';
 import { $, calm, paint } from './dom.js';
 import { st, ui, cur } from './state.js';
 import { N, name } from './words.js';
-import { size } from './size.js';
+import { size, neck } from './size.js';
 
 const el = (tag, a) => `<${tag} ${Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`;
 const BASS = { 0: 'Root<span> position</span>', 1: '1st inv<span>ersion</span>', 2: '2nd inv<span>ersion</span>', 3: '3rd inv<span>ersion</span>', ninth: '9th<span> in the</span> bass' };
@@ -39,22 +39,22 @@ const word = (x, y, r, s, cls) => `<text x="${x.toFixed(1)}" y="${(y + .5).toFix
 const dot = (x, y, r, s, cls) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="${cls ? 'd ' + cls : 'none'}"/>${word(x, y, r, s, cls || 'none')}`;
 
 export function drawBoard() {
-  const { gap, grown, nums, inner: W } = size, b = $('board'), wide = W > 700, c = cur(), map = look(), step = ui.marks ? grown : gap, H = step * 6 + 2 + (nums ? 15 : 0);
+  const { gap, grown, nums, inner: W } = size, b = $('board'), wide = W > 700, c = cur(), map = look(), step = ui.marks ? grown : gap, H = neck(step);
   if (W < 200) return;                    // not laid out yet
   const v = c && !ui.marks ? voice(c) : null, spelled = c ? new Map(T.tones(c, ui.ans).map(t => [t.pc, t.name])) : new Map();
   let s = '', taps = '';                 // what you see, and over it what you touch and hear described
   if (st.inst === 'guitar') {
-    const frets = wide ? 15 : Math.max(12, ...(v ? v.fr : [])), nut = wide ? 48 : 29, top = step / 2 + 1, neck = step * 6 + 2;
+    const frets = wide ? 15 : Math.max(12, ...(v ? v.fr : [])), nut = wide ? 48 : 29, top = step / 2 + 1, wood = neck(step, false);
     const ws = [...Array(frets).keys()].map(i => 2 ** (-i / (wide ? 22 : 60))), sum = ws.reduce((a, x) => a + x), x = [nut];
     ws.forEach(w => x.push(x.at(-1) + w / sum * (W - nut)));
     const mid = f => (f ? (x[f - 1] + x[f]) / 2 : nut / 2 - 2), y = str => top + (5 - str) * step, r = Math.min(step / 2 - 1.2, (x[frets] - x[frets - 1]) / 2 - 1.2, 16);
-    s += el('rect', { x: nut, y: 0, width: W - nut, height: neck, rx: 5, class: 'wood' });
+    s += el('rect', { x: nut, y: 0, width: W - nut, height: wood, rx: 5, class: 'wood' });
     [3, 5, 7, 9, 12, 15].filter(f => f <= frets).forEach(f => {
       (f === 12 ? [1.5, 4.5] : [3]).forEach(k => { s += el('circle', { cx: mid(f), cy: k * step + 1, r: wide ? 5 : 4, class: 'inlay' }); });
       if (nums) s += `<text class="fretno" x="${mid(f)}" y="${H - 5}">${f}</text>`;
     });
-    for (let f = 1; f <= frets; f++) s += el('rect', { x: x[f] - 1, y: 0, width: 2, height: neck, class: 'fret' });
-    s += el('rect', { x: nut - 5, y: 0, width: 5, height: neck, rx: 1.5, class: 'nut' });
+    for (let f = 1; f <= frets; f++) s += el('rect', { x: x[f] - 1, y: 0, width: 2, height: wood, class: 'fret' });
+    s += el('rect', { x: nut - 5, y: 0, width: 5, height: wood, rx: 1.5, class: 'nut' });
     for (let str = 0; str < 6; str++) { const w = 2.6 - str * .34; s += el('rect', { x: 0, y: y(str) - w / 2, width: W, height: w, class: str < 3 ? 'string' : 'string plain', 'data-n': str }); }
     const low = v ? Math.min(...v.fr.filter(f => f !== null)) : 0, at = v ? v.fr.map((f, i) => (f === low ? i : -1)).filter(i => i >= 0) : [];
     s += low > 0 && at.length > 2 ? el('line', { x1: mid(low), x2: mid(low), y1: y(at[0]), y2: y(at.at(-1)), class: 'barre', 'stroke-width': r * .95 }) : '<line class="none"/>';
