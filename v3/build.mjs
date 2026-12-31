@@ -10,10 +10,11 @@ for (const d of ['fonts', 'icons', 'start']) fs.cpSync(path.join(here, d), path.
 fs.copyFileSync(path.join(here, 'manifest.webmanifest'), path.join(out, 'manifest.webmanifest'));
 
 let html = read('index.html');
-const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n?/g)], js = [...html.matchAll(/<script src="([^"]+)"><\/script>\n?/g)];
-const min = (code, loader) => esbuild.transformSync(code, { loader, minify: loader === 'css', minifyWhitespace: true, minifySyntax: true, charset: 'utf8', legalComments: 'none', target: loader === 'js' ? 'es2022' : undefined }).code;
-const style = `<style>${min(css.map(m => read(m[1])).join('\n'), 'css')}</style>`, script = `<script id="quinta-3">${min([...js.map(m => m[1]), 'install.js'].map(read).join('\n'), 'js')}</script>`;
-css.forEach((m, i) => { html = html.replace(m[0], () => (i ? '' : style + '\n')); }); js.forEach((m, i) => { html = html.replace(m[0], () => (i ? '' : script + '\n')); });
+const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n?/g)], js = '<script type="module" src="app.js"></script>';
+// The modules become one plain script inside the page, so the app is a single file and also opens without a server.
+const short = { charset: 'utf8', legalComments: 'none', write: false }, bundle = esbuild.buildSync({ ...short, stdin: { contents: "import './app.js'; import './install.js';", resolveDir: here }, bundle: true, format: 'iife', minifyWhitespace: true, minifySyntax: true, target: 'es2022' });
+const { write, ...text } = short, style = `<style>${esbuild.transformSync(css.map(m => read(m[1])).join('\n'), { ...text, loader: 'css', minify: true }).code}</style>`, script = `<script id="quinta-3">${bundle.outputFiles[0].text}</script>`;
+css.forEach((m, i) => { html = html.replace(m[0], () => (i ? '' : style + '\n')); }); html = html.replace(js, () => script);
 if (/(href|src)="(?!data:|manifest|icons|fonts|start)[^"]+"/.test(html)) throw Error('Something is still loaded from outside the page');
 
 const files = ['manifest.webmanifest', ...['fonts', 'icons'].flatMap(d => fs.readdirSync(path.join(out, d)).map(f => `${d}/${f}`))];

@@ -331,6 +331,6 @@ h2 b { font-weight: 400; color: var(--home); }
   #deck, .empty:not(.marking) #deck { left: calc(var(--w) + 14px + max(8px, var(--side))); width: calc(100% - var(--w) - 14px - max(8px, var(--side)) - max(2px, env(safe-area-inset-right) - 12px)); }
 }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; } }
 @media (prefers-reduced-transparency: reduce) { .glass, #deck, #menu { background: #221a18; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-contrast: more) { :root { --soft: #f8edda; --line: #8a7f75; } }

@@ -41,6 +41,7 @@ function hands(p, touch, who) {
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     check(who, `nothing covers ${s}`, await p.evaluate(([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!e && (!!e.closest(s) || !!document.querySelector(s)?.contains(e)); }, [x, y, s]));
     await at(x, y);
+    const odd = await p.evaluate(() => document.body.innerText.match(/undefined|NaN|\[object|\b(ui|st)\.\w+/)?.[0]); if (odd) check(who, `after ${s} every text is for people`, false, odd);
   };
   const cell = async (ring, pos) => { await at(...await p.evaluate(([r, k]) => { const b = document.getElementById('wheel').getBoundingClientRect(), R = r ? 307 : 428, a = (k * 30 - 90) * Math.PI / 180; return [b.left + (500 + R * Math.cos(a)) / 1000 * b.width, b.top + (500 + R * Math.sin(a)) / 1000 * b.width]; }, [ring, pos])); await p.waitForTimeout(620); };
   const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips li:not(.undo) .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
@@ -98,6 +99,8 @@ async function audit(touch) {
   await tap('#play'); await p.waitForTimeout(150); await tap('#play'); await chip(2); is('also after playing', await frets(), second);
   await clear(); await type('C/E'); is('a chord with its own bass', await bars(), 'C/E'); is('is played with that bass', await frets(), '0 3 2 0 1 0'); await clear();
   await tap('#find'); await p.waitForTimeout(600); for (const [s, f] of [[0, 3], [1, 2], [2, 0], [3, 0], [4, 0], [5, 3]]) await tap(`[data-act=fret][data-s="${s}"][data-f="${f}"]`); await tap('[data-act=fret][data-s="0"][data-f="3"]'); is('the bass you mark is the bass you get', await text('.use'), 'Use G/B'); await tap('.use'); await p.waitForTimeout(500); is('in the song too', await bars(), 'G/B');
+  await clear(); await sheet(false); await tap('#find'); await p.waitForTimeout(500); await tap('[data-act=inst][data-v=piano]'); is('marking on the keys says so', await text('#marking span'), 'Mark the keys you are playing.'); await tap('[data-act=inst][data-v=guitar]'); await tap('[data-act=unmark]');
+  const big = () => p.evaluate(() => Math.round(document.querySelector('.big').getBoundingClientRect().width)); await p.emulateMedia({ reducedMotion: 'reduce' }); await type('Famaj7'); const wide = await big(); await clear(); await sheet(true); await tap('#clear'); await p.waitForTimeout(80); is('the chord in the middle is measured right with reduced motion', await big(), wide); await p.emulateMedia({ reducedMotion: 'no-preference' });
   await clear(); await type('Caug'); is('a type that is not on the ring joins it', await text('.type.on text'), '+'); is('always eight', await p.locator('.type').count(), 8);
   await clear(); await type('C'); await tap('#reason button'); check(who, 'your pick is yours', /^Your pick/.test(await text('#reason'))); const ms = await p.locator('#notes button').evaluateAll(e => e.map(x => +x.dataset.m)); check(who, 'the scale climbs', ms.every((m, i) => !i || m > ms[i - 1]), ms.join());
   await clear(); await type('Dm7 G7'); is('sevenths are answered with sevenths', await p.locator('#next b').first().textContent(), 'Cmaj7'); await clear(); await type(Array(24).fill('C').join(' ')); is('twenty-four fit', (await bars()).split(',').length, 24); await sheet(false); await cell(1, 0); check(who, 'and one more is told', /24 chords/.test(await text('#say.on')));
@@ -142,7 +145,7 @@ async function songs(touch) {
   await p.goto(URL3 + '#c=Am,F,C,G&t=92&k=C'); await p.waitForTimeout(300); is('a link carries the key you chose', await text('#headline'), 'C major'); await p.goto(URL3 + '#c=Em,C,G,D&t=120'); await p.waitForTimeout(300);
   await p.goto(URL3 + '#c=Em,%3Cscript%3E'); await p.waitForTimeout(300); is('a broken link changes nothing', await bars(), 'Em,C,G,D');
   // every chord Quinta can name survives the trip through a link
-  const lost = await p.evaluate(() => { const bad = []; for (const q in Theory.Q) for (let r = 0; r < 12; r++) { const c = Theory.parse(decodeURIComponent(encodeURIComponent(Theory.rootName({ root: r, q }, null) + Theory.Q[q].suf))); if (!c || c.root !== r || c.q !== q) bad.push(r + q); } return bad; });
+  const lost = await p.evaluate(() => { const bad = []; for (const q in Quinta.theory.Q) for (let r = 0; r < 12; r++) { const c = Quinta.theory.parse(decodeURIComponent(encodeURIComponent(Quinta.theory.rootName({ root: r, q }, null) + Quinta.theory.Q[q].suf))); if (!c || c.root !== r || c.q !== q) bad.push(r + q); } return bad; });
   check(who, 'every chord survives a link', !lost.length, lost.join()); check(who, 'no errors', !p.errs.length, p.errs.join(' | ')); await p.context().close();
 }
 

@@ -1,11 +1,14 @@
 // Offline, updates and tidy-up. Only runs in the built app: build.mjs adds it.
+import * as Sound from './sound.js';
+import { busy } from './app.js';
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // A new version shows itself when you open the app, or come back to it. Once you have touched
   // anything it waits for the next time: the chords are saved, but a reload would cut the sound.
   const mine = document.documentElement.dataset.version;
   let due = '', touched = false, worker = null;
   const swap = () => {
-    if (!due || touched || document.hidden || Quinta.busy()) return;
+    if (!due || touched || document.hidden || busy()) return;
     try { if (sessionStorage.quinta3 === due) return; sessionStorage.quinta3 = due; } catch { return; }          // once per version: never a loop
     location.reload();
   };

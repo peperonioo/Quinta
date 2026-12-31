@@ -33,7 +33,7 @@ jobs:
         uses: browser-actions/setup-chrome@v1
 
       - name: Music theory and chord shapes
-        run: node v3/test.cjs
+        run: node v3/test-theory.mjs
 
       - name: Build
         run: node v3/build.mjs

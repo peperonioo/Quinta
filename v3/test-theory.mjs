@@ -1,5 +1,5 @@
-// node v3/test.cjs — the reasoning and the guitar shapes, checked note by note.
-const T = globalThis.Theory = require('./theory.js'), S = require('./shapes.js');
+// node v3/test-theory.mjs — the reasoning and the guitar shapes, checked note by note.
+import * as T from './theory.js'; import * as S from './shapes.js';
 let bad = 0; const eq = (n, a, b) => { if (a !== b) { bad++; console.log(`FAIL ${n}: ${a} ≠ ${b}`); } };
 const read = s => { const c = s.split(' ').map(T.parse); return [T.read(c), c]; };
 const KEYS = { 'Am': 'A menor/3', 'C': 'C mayor/3', 'Am D': 'G mayor/1', 'Am F C G': 'A menor/1', 'C G Am F': 'C mayor/1', 'Dm7 G7 Cmaj7': 'C mayor/1', 'Am G F E': 'A menor/1',
