@@ -42,7 +42,7 @@ function hands(p, touch, who) {
     await p.locator(s).first().waitFor({ timeout: 5000 }).catch(() => {}); await p.locator(s).first().evaluate(async e => {       // and once it has stopped moving, in frames really drawn: on a slow machine a scroll starts late
       const at = () => { const r = e.getBoundingClientRect(); return `${r.x} ${r.y} ${r.width}`; }, frame = () => new Promise(requestAnimationFrame);
       for (let was = '', same = 0, end = performance.now() + 3000; same < 4 && performance.now() < end;) { await frame(); const now = at(); same = now === was ? same + 1 : 0; was = now; }
-    }).catch(() => {}); const b = await p.locator(s).first().boundingBox();
+    }).catch(() => {}); let b = null; for (let n = 0; !b && n < 5; n++) { if (n) await p.waitForTimeout(80); b = await p.locator(s).first().boundingBox(); }       // a list being redrawn has no place for an instant
     if (!b) throw Error(`${who}: not on screen: ${s}`);
     const x = b.x + b.width / 2, y = b.y + b.height / 2;
     check(who, `nothing covers ${s}`, await p.evaluate(([x, y, s]) => { const e = document.elementFromPoint(x, y); return !!e && (!!e.closest(s) || !!document.querySelector(s)?.contains(e)); }, [x, y, s]));

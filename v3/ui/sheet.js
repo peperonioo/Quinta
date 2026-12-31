@@ -23,11 +23,14 @@ export function setOpen(v) {
 // Typing on a phone: the field goes up to where the keyboard will end before iOS
 // looks for it. Otherwise iOS pushes the whole page up and the scale disappears.
 const vv = window.visualViewport;
+// Until iOS 27, an app on the Home Screen is told the height of the keyboard without the bar iOS floats over
+// it, and the field ended up under that bar. `stretch` came with that same iOS.
+const BAR = navigator.standalone && !CSS.supports('width', 'stretch') ? 55 : 0;
 let tall = 0, keys = 0, settled = false;
 function lift() {
   if (!ui.typing) return;
   const shrunk = page.clientHeight < tall - 120, kb = Math.max(0, tall - vv.height - vv.offsetTop);
-  if (kb > 120 && !shrunk) keys = kb;
+  if (kb > 120 && !shrunk) keys = kb + BAR;
   page.style.setProperty('--kb', (shrunk || (settled && kb < 120) ? 0 : keys || tall * .47) + 'px');
   if (vv.offsetTop || scrollY) scrollTo(0, 0);
 }

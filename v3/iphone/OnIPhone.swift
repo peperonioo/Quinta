@@ -90,8 +90,8 @@ final class OnIPhone: XCTestCase {
         let field = app.webViews.textFields["Type chords"].firstMatch
         if finger { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { field.tap() }
         rest(2); let tip = app.buttons["Continue"].firstMatch; if tip.exists { tip.tap(); rest() }        // a new iPhone explains its keyboard first
-        let tall = app.windows.firstMatch.frame.height        // the keyboard of iOS 26 is lower than the one of iOS 27
-        let up = until(15) { let f = field.frame; return f.width > 300 && f.maxY > tall * 0.4 && f.maxY < tall * 0.66 }; check("the field sits right on the keyboard", up, "\(field.frame) of \(tall)"); check("what you are playing stays in view", app.webViews.buttons["Songs and settings"].firstMatch.isHittable)
+        let tall = app.windows.firstMatch.frame.height        // lower than this, the bar iOS floats over the keyboard covers it
+        let up = until(15) { let f = field.frame; return f.width > 300 && f.maxY > tall * 0.4 && f.maxY < tall * 0.58 }; check("the field sits right on the keyboard", up, "\(field.frame) of \(tall)"); check("what you are playing stays in view", app.webViews.buttons["Songs and settings"].firstMatch.isHittable)
         let keys = app.keyboards.firstMatch; if app == safari { check("the keyboard comes up", keys.exists) }
         if keys.exists { check("and is not under it", field.frame.maxY <= keys.frame.minY + 1, "\(field.frame) under \(keys.frame)") }
         photo("typing"); field.typeText(chords + "\n"); rest(1)
