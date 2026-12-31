@@ -167,16 +167,17 @@ async function update() {                 // a new version arrives while the app
   const net = await serve(), URL3 = at(net) + 'v3/', who = 'update', ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await open(0, 0, { ctx, url: URL3 }), h = hands(p, true, who); let loads = 0; p.on('load', () => loads++);
   const version = () => p.evaluate(() => document.documentElement.dataset.version), showing = v => until(p, v => document.documentElement.dataset.version === v && document.body.classList.contains('ready'), v, 15000), ready = v => until(p, async v => (await caches.keys()).join() === 'quinta3-sounds,quinta3-' + v || (await caches.keys()).filter(k => k !== 'quinta3-sounds').join() === 'quinta3-' + v, v, 15000);
+  const state = () => p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), w = navigator.serviceWorker.controller; return JSON.stringify({ page: document.documentElement.dataset.version, installing: r?.installing?.state, waiting: r?.waiting?.state, active: r?.active?.state, controller: w?.state, kept: await caches.keys(), swapped: sessionStorage.quinta3, busy: Quinta.busy(), hidden: document.hidden }); });
   const look = away => p.evaluate(a => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => a }); document.dispatchEvent(new Event('visibilitychange')); }, away), back = async () => { await look(true); await look(false); };
-  const first = await version(); await ready(first); await p.waitForTimeout(400); check(who, 'the first visit does not reload', loads === 0, loads);
+  const first = await version(); await ready(first); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(400); check(who, 'the first visit does not reload', loads === 0, loads);
   await h.cell(1, 0); await p.waitForTimeout(300);
-  net.next = '3.0.0-update01'; loads = 0; await p.reload(); check(who, 'opening the app once is enough', await showing(net.next), await version()); await p.waitForTimeout(1200);
+  net.next = '3.0.0-update01'; loads = 0; await p.reload(); check(who, 'opening the app once is enough', await showing(net.next), await state()); await p.waitForTimeout(1200);
   check(who, 'with one swap, not a loop', loads === 2, loads); check(who, 'and the same chords', await h.text('#headline') === 'A minor', await h.text('#headline'));
-  net.next = '3.0.0-update02'; loads = 0; await p.reload(); await p.locator('#play').tap(); check(who, 'the next one downloads', await ready(net.next)); await p.waitForTimeout(600);
+  await p.locator('#play').tap(); net.next = '3.0.0-update02'; await p.evaluate(async () => { (await navigator.serviceWorker.getRegistration()).update(); }); check(who, 'the next one downloads', await ready(net.next)); await p.waitForTimeout(600);
   check(who, 'but never while it plays', await version() === '3.0.0-update01' && await p.evaluate(() => document.body.classList.contains('playing')), await version());
   await back(); check(who, 'coming back to the app brings it in', await showing(net.next), await version()); check(who, 'chords still there', await h.text('#headline') === 'A minor');
   net.next = '3.0.0-update03'; await back(); check(who, 'an app left open finds it by itself', await showing(net.next), await version());
-  net.next = '3.0.0-update04'; await p.evaluate(() => { document.getElementById('typed').value = 'Dm'; }); await back(); await ready(net.next); await p.waitForTimeout(600);
+  net.next = '3.0.0-update04'; await p.evaluate(() => { document.getElementById('typed').value = 'Dm'; }); await back(); check(who, 'downloads behind the typing', await ready(net.next)); await p.waitForTimeout(600);
   check(who, 'half-typed chords are not thrown away', await version() === '3.0.0-update03' && await p.locator('#typed').inputValue() === 'Dm', await version());
   await p.evaluate(() => { document.getElementById('typed').value = ''; }); await back(); await showing('3.0.0-update04');
   net.next = '3.0.0-update05'; net.half = true; await back(); await p.waitForTimeout(1500); check(who, 'half a release is left alone', await version() === '3.0.0-update04' && await p.evaluate(async () => !await (await caches.open('quinta3-3.0.0-update05')).match('./')), await version());
@@ -186,5 +187,7 @@ async function update() {                 // a new version arrives while the app
 
 const start = Date.now(), run = async (n, f) => { try { await f(); } catch (e) { failed.push(`${n}: ${e.message}`); console.log('  FAIL', n, e.message.split('\n')[0]); } };
 const parts = { desktop: () => flow(false), phone: () => flow(true), songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound, offline, update }, only = process.argv.slice(2);
-await Promise.all(Object.entries(parts).filter(([n]) => !only.length || only.includes(n)).map(([n, f]) => run(n, f)));
+const wanted = n => !only.length || only.includes(n);
+await Promise.all(Object.entries(parts).filter(([n]) => n !== 'update' && wanted(n)).map(([n, f]) => run(n, f)));
+if (wanted('update')) await run('update', update);          // alone: it is all about who arrives first, and a crowded machine would decide it
 await Promise.race([browser.close(), new Promise(r => setTimeout(r, 5000))]); srv.close(); console.log(`Quinta 3: ${ok} passed, ${failed.length} failed, ${Math.round((Date.now() - start) / 1000)} s`); process.exit(failed.length ? 1 : 0);

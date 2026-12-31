@@ -1,6 +1,6 @@
 // Quinta 3 offline. build.mjs fills in VERSION and FILES, so any change in the app is a
-// new version: it downloads whole in the background and tells the open page, which swaps
-// itself for it when nobody is in the middle of anything (install.js).
+// new version: it downloads whole in the background, and the open page swaps itself
+// for it when nobody is in the middle of anything (install.js).
 const VERSION = '__VERSION__', FILES = __FILES__;
 const SHELL = 'quinta3-' + VERSION, SOUNDS = 'quinta3-sounds';
 
@@ -20,8 +20,9 @@ self.addEventListener('install', e => e.waitUntil(heal().then(() => self.skipWai
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('quinta3-') && k !== SHELL && k !== SOUNDS) await caches.delete(k);
   await self.clients.claim();
-  for (const page of await self.clients.matchAll()) page.postMessage({ quinta3: VERSION });
 })()));
+
+self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
 
 self.addEventListener('fetch', e => {
   const { request } = e, url = new URL(request.url);
