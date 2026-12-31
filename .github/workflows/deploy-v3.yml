@@ -50,7 +50,7 @@ jobs:
 
   # Safari with its bars, the Home Screen, the keyboard, turning the phone, no signal.
   iphone:
-    runs-on: xcode-27            # a standard machine: free while the repository is public
+    runs-on: macos-26            # free while the repository is public. The one with Xcode 27 is scarce: twice nobody picked the job up
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
