@@ -1,4 +1,5 @@
-# Quinta 3, published to /v3/ on every push to the v3 branch, and only if its tests pass.
+# Quinta 3, published to /v3/ on every push to the v3 branch, and only if its tests pass: in the
+# browser and on an iPhone. The working branch runs the same tests and publishes nothing.
 #
 # Same idea as deploy-v2: V1 at the root and V2 in /v2/ are never touched. The page people
 # have installed updates by itself the next time they open it.
@@ -6,22 +7,21 @@ name: Deploy V3
 
 on:
   push:
-    branches: [v3]
+    branches: [v3, v3-audit]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: deploy-v3
+  group: deploy-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: v3, fetch-depth: 0 }
 
       - uses: actions/setup-node@v4
         with: { node-version: '20', cache: 'npm' }
@@ -45,13 +45,45 @@ jobs:
         env:
           PW_EXECUTABLE_PATH: ${{ steps.chrome.outputs.chrome-path }}
 
+      - uses: actions/upload-artifact@v4
+        with: { name: dist-v3, path: dist-v3, include-hidden-files: true }
+
+  # Safari with its bars, the Home Screen, the keyboard, turning the phone, no signal.
+  iphone:
+    runs-on: xcode-27            # a standard machine: free while the repository is public
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+
+      - run: npm ci && node v3/build.mjs
+
+      - name: Test on an iPhone          # a simulator just made can stumble: it gets a second go, on a new one
+        run: node v3/test-iphone.mjs || node v3/test-iphone.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-photos, path: iphone-photos, retention-days: 7 }
+
+  publish:
+    needs: [browser, iphone]
+    if: github.ref == 'refs/heads/v3'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+
+      - uses: actions/download-artifact@v4
+        with: { name: dist-v3, path: /tmp/v3-build }
+
       - name: Publish v3/ to main
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          cp -r dist-v3 /tmp/v3-build
-          git checkout -f main
-          git pull --rebase origin main
           rm -rf v3 && cp -r /tmp/v3-build v3
           git add -f v3          # -f: .gitignore skips every fonts/ folder
           if git diff --cached --quiet; then

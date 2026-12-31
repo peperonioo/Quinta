@@ -23,3 +23,6 @@ fonts/
 dist-v3/
 # its two typefaces are part of the app
 !v3/fonts/
+
+# photos from the iPhone test
+iphone-photos/
