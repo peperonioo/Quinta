@@ -22,10 +22,12 @@ final class OnIPhone: XCTestCase {
         URLSession.shared.uploadTask(with: r, from: body ?? Data()) { _, _, _ in sent.fulfill() }.resume(); wait(for: [sent], timeout: 10)
     }
     func photo(_ name: String) { send("/__photo/" + (place + "-" + name).replacingOccurrences(of: "[^A-Za-z0-9]+", with: "-", options: .regularExpression), XCUIScreen.main.screenshot().pngRepresentation) }
+    // GitHub's machines are ten times slower than a Mac. Patience costs nothing where things are quick.
+    func until(_ time: Double, _ yes: () -> Bool) -> Bool { let end = Date() + time; while !yes() { if Date() > end { return false }; rest(0.5) }; return true }
     func rest(_ s: Double = 0.8) { Thread.sleep(forTimeInterval: s) }
     // By name and not by type: to iOS a button that stays pressed, like Guitar, is a switch.
     func button(_ name: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %d", name, XCUIElement.ElementType.staticText.rawValue)).firstMatch }
-    func reads(_ text: String, _ time: Double = 6) -> Bool { app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: time) }
+    func reads(_ text: String, _ time: Double = 20) -> Bool { app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: time) }
 
     // Everything you need to play, on screen, inside the edges the phone leaves free and with nothing on top.
     func fits(_ when: String, _ names: [String] = ["Play", "Guitar", "Piano", "Triads", "Next shape"]) {
@@ -41,12 +43,12 @@ final class OnIPhone: XCTestCase {
     // ── in Safari, as anyone gets there the first time
     func test1Safari() throws {
         place = "Safari"; app = safari; safari.launch(); rest(3); safari.open(page)
-        if !reads("What are you playing?", 20) { safari.terminate(); rest(2); safari.launch(); rest(3); safari.open(page) }        // the first launch of a new iPhone can get lost
-        try need("opens", reads("What are you playing?", 30))
+        if !reads("What are you playing?", 40) { safari.terminate(); rest(2); safari.launch(); rest(3); safari.open(page) }        // the first launch of a new iPhone can get lost
+        try need("opens", reads("What are you playing?", 60))
         photo("start")
         button("A minor").tap(); check("a tap on the circle answers", reads("Most likely")); fits("one chord")
         button("F major").tap(); button("C major").tap(); fits("three chords");
-        button("Play").tap(); check("plays", button("Stop").waitForExistence(timeout: 4)); button("Stop").tap(); check("stops", button("Play").waitForExistence(timeout: 4))
+        button("Play").tap(); check("plays", button("Stop").waitForExistence(timeout: 15)); button("Stop").tap(); check("stops", button("Play").waitForExistence(timeout: 15))
         button("Show more").tap(); rest(); button("Clear").tap(); check("Clear empties it", reads("What are you playing?"))
         typing("Dm7 G7", "Dm7"); fits("after typing")
         homes()
@@ -57,23 +59,23 @@ final class OnIPhone: XCTestCase {
     // ── on the Home Screen, where it runs by itself
     func test2HomeScreen() throws {
         place = "Home Screen"; app = quinta; start()
-        try need("opens by itself", reads("What are you playing?", 20)); photo("start")
+        try need("opens by itself", reads("What are you playing?", 60)); photo("start")
         button("A minor").tap(); check("answers", reads("Most likely")); button("D minor").tap(); button("E major").tap(); fits("three chords"); bottom()
-        for n in 1...2 { quinta.terminate(); start(); check("cold start \(n): the chords are still there", button("Remove E").waitForExistence(timeout: 15)); fits("cold start \(n)"); bottom() }
+        for n in 1...2 { quinta.terminate(); start(); check("cold start \(n): the chords are still there", button("Remove E").waitForExistence(timeout: 40)); fits("cold start \(n)"); bottom() }
         XCUIDevice.shared.press(.home); rest(2); start(); fits("back from another app"); bottom()
         typing("Bm7b5", "Bm7♭5", finger: false); fits("after typing"); bottom()
         turn(); bottom()
         rest(6); quinta.terminate(); send("/__dark"); start()                // the worker needs a moment to put everything away
-        check("without signal it opens with the chords", button("Remove Bm7♭5").waitForExistence(timeout: 20)); fits("without signal"); bottom()
-        button("Play").tap(); check("without signal it plays", button("Stop").waitForExistence(timeout: 4)); send("/__light")
+        check("without signal it opens with the chords", button("Remove Bm7♭5").waitForExistence(timeout: 40)); fits("without signal"); bottom()
+        button("Play").tap(); check("without signal it plays", button("Stop").waitForExistence(timeout: 15)); send("/__light")
     }
 
     // ── the long steps
     func start() {
         let icon = home.icons["Quinta"].firstMatch
-        for _ in 0..<4 where !(icon.exists && icon.isHittable) { XCUIDevice.shared.press(.home); rest(1.5); if !(icon.exists && icon.isHittable) { home.swipeLeft(); rest(1.2) } }
+        for _ in 0..<8 where !(icon.exists && icon.isHittable) { XCUIDevice.shared.press(.home); rest(1.5); if !(icon.exists && icon.isHittable) { home.swipeLeft(); rest(1.2) } }
         guard icon.exists else { return }
-        icon.tap(); _ = quinta.wait(for: .runningForeground, timeout: 15); rest(1.5)
+        icon.tap(); _ = quinta.wait(for: .runningForeground, timeout: 40); rest(1.5)
     }
     // The controls stay just above the line at the bottom: no lower, and with no empty strip under them.
     func bottom() {
@@ -105,10 +107,11 @@ final class OnIPhone: XCTestCase {
     func install() throws {
         safari.buttons["MoreMenuButton"].firstMatch.tap(); rest(1)
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR label BEGINSWITH 'Share'")).firstMatch
-        try need("Safari offers to share", share.waitForExistence(timeout: 5), safari.debugDescription); share.tap(); rest(1.5); photo("share")
+        try need("Safari offers to share", share.waitForExistence(timeout: 40), safari.debugDescription); share.tap(); rest(1.5); photo("share")
         let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch
-        for _ in 0..<4 where !(add.exists && add.isHittable) { safari.swipeUp(); rest(1) }
-        try need("and to install", add.exists, safari.debugDescription); add.tap(); rest(2); photo("add")
-        let ok = safari.buttons["Add"].firstMatch; try need("with the name Quinta", ok.waitForExistence(timeout: 6) && safari.textFields.matching(NSPredicate(format: "value == 'Quinta'")).firstMatch.exists, safari.debugDescription); ok.tap(); rest(2)
+        _ = until(30) { add.exists }; for _ in 0..<5 where !(add.exists && add.isHittable) { safari.swipeUp(); rest(2) }
+        try need("and to install", until(20) { add.exists && add.isHittable }, safari.debugDescription); add.tap(); rest(2); photo("add")
+        let ok = safari.buttons["Add"].firstMatch, name = safari.textFields.matching(NSPredicate(format: "value == 'Quinta'")).firstMatch        // the form comes up empty and off while it fetches the icon
+        try need("with the name Quinta", until(60) { ok.exists && ok.isEnabled && name.exists }, safari.debugDescription); ok.tap(); _ = until(30) { !ok.exists }; rest(2)
     }
 }
