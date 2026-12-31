@@ -83,8 +83,7 @@
     else if (loose.length) cap = `${list(loose.map(n => N(n.name)))} depend${loose.length > 1 ? '' : 's'} on your next chord. The other ${COUNT[7 - loose.length]} are safe.`;
     else if (over && c.root !== ans.tonic) {
       cap = `Soloing over ${name(c)}? That is ${N(T.rootName(c, ans))} ${over}.`;
-      if (!DESK.matches && ans.certain && !out.length) why += `<span> Over ${name(c)}, play ${N(T.rootName(c, ans))} ${over}.</span>`;      // a phone has one line for both
-    } else if (!DESK.matches && ans.certain && !out.length) why += `<span> Same notes as ${keyName(ans.k, !ans.minor)}.</span>`;
+    }
     return { head, why, cap };
   }
 
@@ -117,11 +116,11 @@
       <g class="lines">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
       <g id="w-lens"><path class="shade"/><path class="body"/><path class="sheen"/><path class="bevel"/><path class="edge"/></g><g class="cuts">${lines}<circle cx="500" cy="500" r="${R[1]}"/></g>
       <g id="w-home"></g><g id="w-on"></g><g id="w-was"></g>
-      <g id="w-names">${both((ring, p) => { const [x, y] = pt(ring ? 307 : 428, p * 30).split(' '); return `<g class="${ring ? 'm' : 'M'}" transform="translate(${x} ${y})"><g><text class="nm"></text><text class="nu" y="-25"></text></g></g>`; })}</g>
+      <g id="w-names">${both((ring, p) => { const [x, y] = pt(ring ? 307 : 428, p * 30).split(' '); return `<g class="${ring ? 'm' : 'M'}" transform="translate(${x} ${y})"><g><text class="nm"></text></g></g>`; })}</g>
       <circle cx="500" cy="500" r="${R[2] - 3}" id="w-hub-plate"/></g>
       <g id="w-hub"></g>
       ${both((ring, p) => `<path class="hit" tabindex="0" role="button" data-act="cell" data-ring="${ring}" data-p="${p}" d="${sector(R[ring + 1], R[ring], p * 30 - 15, p * 30 + 15)}"/>`)}`;
-    $('w-names').querySelectorAll(':scope > g').forEach((g, i) => cells.push({ ring: +(i > 11), p: i % 12, g, nm: g.querySelector('.nm'), nu: g.querySelector('.nu'), hit: $('wheel').querySelectorAll('.hit')[i] }));
+    $('w-names').querySelectorAll(':scope > g').forEach((g, i) => cells.push({ ring: +(i > 11), p: i % 12, g, nm: g.querySelector('.nm'), hit: $('wheel').querySelectorAll('.hit')[i] }));
   }
 
   // Each edge of the lens has its own spring: the leading one is quick, the other
@@ -170,11 +169,11 @@
     put($('w-on'), now ? block(now, now[0] === '0' ? 22 : 6, now === house ? 'home' : '') : '');
     const used = new Set(st.chords.map(seat));
     const inKey = (p, k) => { const d = T.pc(p - k); return d < 2 || d === 11; };
-    cells.forEach(({ ring, p, g, nm, nu, hit }) => {
+    cells.forEach(({ ring, p, g, nm, hit }) => {
       const tooth = isTooth(ring, p), near = ans && !(ans.blues && ring) && (inKey(p, ans.k) || tooth), root = T.readNote((ring ? T.MIN : T.MAJ)[p]).pc;
       const ch = { root, q: tooth ? 'dim' : ring ? 'min' : 'maj' }, id = `${ring},${p}`, dimNow = id === now && c && T.family(c.q) === 'dim';
       const label = N(near ? T.rootName(ch, ans) : (ring ? T.MIN : T.MAJ)[p]) + (tooth || dimNow ? '°' : ring ? 'm' : '');
-      nm.textContent = label; nu.textContent = near ? T.numeral(ch, ans) + (ans.blues ? '7' : '') : '';
+      nm.textContent = label;
       nm.style.fontSize = `${(ring ? 46 : 60) * Math.min(1, (st.latin ? (ring ? 2.5 : 2.2) : ring ? 3.4 : 2.6) / label.length)}px`;
       g.classList.toggle('near', !!near); g.classList.toggle('now', id === now); g.classList.toggle('house', id === house); g.classList.toggle('used', used.has(id));
       g.classList.toggle('maybe', !!ans && !near && ans.windows.some(k => inKey(p, k)));
@@ -190,7 +189,7 @@
     const types = row.map(([q, l], i) => {
       const a = i * 45, f = size * Math.min(1, 5 / l.length), w = f * (1 + l.length * .56), far = Math.min(186, 236 - w / 2 * Math.abs(Math.sin(a * Math.PI / 180))), [x, y] = pt(far, a).split(' ').map(Number), on = q === c.q;
       if (i % 4 === 2) free = Math.min(free, 2 * far - w - 30);                         // the name fits between three o'clock and nine
-      return `<g class="type${on ? ' on' : ''}"><rect aria-hidden="true" x="${x - w / 2}" y="${y - f * .85}" width="${w}" height="${f * 1.7}" rx="${f * .85}"/><text aria-hidden="true" x="${x}" y="${y}" style="font-size:${f}px">${l}</text><path class="hit" tabindex="0" role="button" aria-pressed="${on}" aria-label="${N(T.rootName(c, ans))} ${l}" data-act="quality" data-q="${q}" d="${sector(120, R[3], a - 22.5, a + 22.5)}"/></g>`;
+      return `<g class="type${on ? ' on' : ''}"><text aria-hidden="true" x="${x}" y="${y}" style="font-size:${f}px">${l}</text><path class="hit" tabindex="0" role="button" aria-pressed="${on}" aria-label="${N(T.rootName(c, ans))} ${l}" data-act="quality" data-q="${q}" d="${sector(120, R[3], a - 22.5, a + 22.5)}"/></g>`;
     });
     paint(hub, `<text class="big" x="500" y="506" style="font-size:180px">${full}</text>` + types.join(''));
     const big = hub.firstChild, wide = big.getComputedTextLength(); if (wide > free) big.style.fontSize = 180 * free / wide + 'px';
@@ -203,8 +202,7 @@
   // One line is all a phone can spare. Away from Apple the typeface is wider: the sentence gets smaller, the neck stays.
   function fitReason() {
     const r = $('reason'); r.style.fontSize = r.style.whiteSpace = ''; if (!ans || innerWidth >= 600) return;
-    r.style.whiteSpace = 'nowrap'; const extra = r.querySelector('span'), by = () => r.clientWidth / r.scrollWidth;
-    if (extra) { extra.hidden = false; extra.hidden = by() < .9; }
+    r.style.whiteSpace = 'nowrap'; const by = () => r.clientWidth / r.scrollWidth;
     if (by() < 1) r.style.fontSize = `${Math.max(12.5, Math.floor(parseFloat(getComputedStyle(r).fontSize) * by() * 10) / 10)}px`;
     if (r.scrollWidth > r.clientWidth) r.style.whiteSpace = '';
   }
@@ -275,16 +273,17 @@
   const placed = (ch, n) => { const i = ch.at?.[slot()] || 0; return ((i % n) + n) % n; };
   const voice = ch => { const v = voicings(ch); return v[placed(ch, v.length)] || null; };
 
+  const small = (on, r) => r * (on === 'home' ? .56 : .42);       // the scale is a trail of dots; its names are at the top
   function look() {           // pitch class → how it should be drawn right now
     const m = new Map(), c = cur();
     if (!ans || marks) return m;
-    T.scaleOver(c, ans).forEach(n => m.set(n.pc, { name: n.name, on: n.pc === ans.tonic ? 'home' : n.sure ? 'scale' : 'open' }));
+    T.scaleOver(c, ans).forEach(n => m.set(n.pc, { on: n.pc === ans.tonic ? 'home' : n.sure ? 'scale' : 'open' }));
     return m;
   }
   // Where the next chord goes: after the one you are on, or in the hole you have just made.
   const spot = () => (playing ? st.chords.length : undo && st.chords.length ? undo.i : st.sel + 1);
   const plain = p => T.MAJ[T.posMaj(p)];
-  const word = (x, y, r, s, cls) => `<text x="${x.toFixed(1)}" y="${(y + .5).toFixed(1)}" class="${cls}" style="font-size:${Math.min(r * 1.06, r * 2.9 / Math.max(1.7, s.length)).toFixed(1)}px">${s}</text>`;
+  const word = (x, y, r, s, cls) => `<text x="${x.toFixed(1)}" y="${(y + .5).toFixed(1)}" class="${cls}" style="font-size:${Math.min(r * 1.22, r * 2.9 / Math.max(1.7, s.length)).toFixed(1)}px">${s}</text>`;
   const dot = (x, y, r, s, cls) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="${cls ? 'd ' + cls : 'none'}"/>${word(x, y, r, s, cls || 'none')}`;
   const high = () => $('light').offsetHeight;          // the whole screen, also where innerHeight falls short (see --sink)
 
@@ -298,7 +297,7 @@
     if (DESK.matches) {
       gap = between(25, H * .027, 36); nums = true; inner = Math.min(W - 32, 1560) - 32 - 212; page.style.removeProperty('--w'); set('--neck', gap * 6 + 18 + 'px');
     } else {
-      const rest = 18 + 56 + 52 + px(body, 'scrollPaddingBottom'), free = H - px(document.querySelector('main'), 'paddingTop') - 110 - rest - 4;
+      const rest = 18 + 56 + 52 + px(body, 'scrollPaddingBottom'), free = H - px(document.querySelector('main'), 'paddingTop') - 98 - rest - 4;
       if (LAND.matches) {
         const left = px(body, 'scrollPaddingLeft'), w = Math.min((H - 16) / 1.04, (W - left) * .43); set('--w', w + 'px');
         nums = free > 6 * 20 + 17; gap = between(17, (free - (nums ? 17 : 2)) / 6, 25); inner = W - left - w - 26 - px(body, 'scrollPaddingRight') - 24;
@@ -310,7 +309,7 @@
       }
     }
     grown = DESK.matches || LAND.matches ? gap : between(gap, (H - 440) / 6, 40);        // while you mark notes: a finger fits between two strings
-    unit = 1000 / document.querySelector('.disc').offsetWidth; set('--unit', unit.toFixed(3));
+    unit = 1000 / document.querySelector('.disc').offsetWidth;
   }
 
   function drawBoard() {
@@ -338,7 +337,7 @@
         const m = Shapes.OPEN[str] + f, p = T.pc(m), n = map.get(p);
         if (marks && marks[str] === f) s += dot(mid(f), y(str), r, N(plain(p)), 'mark');
         else if (v && v.fr[str] === f) s += dot(mid(f), y(str), r, N(spelled.get(p) || plain(p)), `chord n${str}${p === ans.tonic ? ' home' : ''}`);
-        else s += dot(mid(f), y(str), r - 1.2, n ? N(n.name) : '', n ? n.on + (three && str < 3 ? ' rest' : '') : '');
+        else s += dot(mid(f), y(str), n ? small(n.on, r) : 1, '', n ? n.on + (three && str < 3 ? ' rest' : '') : '');
         taps += `<rect class="tap" tabindex="${marks ? 0 : -1}" role="button" aria-label="String ${6 - str}, fret ${f}" data-act="fret" data-s="${str}" data-f="${f}" x="${f ? x[f - 1] : 0}" y="${y(str) - step / 2}" width="${f ? x[f] - x[f - 1] : nut}" height="${step}"/>`;
       }
     } else {
@@ -346,9 +345,9 @@
       for (let m = from; m <= to; m++) keys.push(m);
       const w = W / keys.filter(m => white.includes(m % 12)).length, on = new Set(v ? v.midis : []), dark = [];
       const key = (m, x, ww, h, isWhite) => {
-        const p = T.pc(m), n = map.get(p), hit = marks ? marks.includes(m) : on.has(m), r = Math.min(ww / 2 - 1.5, wide ? 15 : 13), cy = h - r - 7, label = N(hit ? (!marks && spelled.get(p)) || plain(p) : n ? n.name : '');
+        const p = T.pc(m), n = map.get(p), hit = marks ? marks.includes(m) : on.has(m), r = Math.min(ww / 2 - 1.5, wide ? 15 : 13), cy = h - r - 7, label = hit ? N((!marks && spelled.get(p)) || plain(p)) : '';
         s += el('rect', { 'data-k': m, x: x + (isWhite ? .7 : 0), y: -8, width: ww - (isWhite ? 1.4 : 0), height: h + 8, rx: isWhite ? 6 : 4, class: `${isWhite ? 'key-w' : 'key-b'}${hit ? ' key-on' : ''}` });
-        s += dot(x + ww / 2, cy, hit ? r * 1.1 : r - .5, label, hit ? 'onkey' : n ? `${n.on} ${isWhite ? 'ink' : 'pale'}` : '');
+        s += dot(x + ww / 2, cy, hit ? r * 1.1 : n ? small(n.on, r) : 1, label, hit ? 'onkey' : n ? `${n.on} ${isWhite ? 'ink' : 'pale'}` : '');
         taps += `<rect class="tap" tabindex="${marks ? 0 : -1}" role="button" aria-label="${N(plain(p))}" data-act="pkey" data-m="${m}" x="${x}" y="0" width="${ww}" height="${h}"/>`;
       };
       let i = 0;
