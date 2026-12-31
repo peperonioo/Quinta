@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <title>Quinta</title>
 <meta name="description" content="Tap the chord you are playing. Quinta tells you the scale, the safe notes and the chord to try next, on guitar and piano.">
+<meta property="og:title" content="Quinta">
+<meta property="og:description" content="Tap the chord you are playing. Get the scale, the safe notes and the chord to try next.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://peperonioo.github.io/Quinta/v3/">
+<meta property="og:image" content="https://peperonioo.github.io/Quinta/v3/start/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0d0a09">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,7 +66,7 @@
     <ol id="chips"></ol>
   </div>
   <div id="marking"></div>
-  <svg id="board" role="group"></svg>
+  <svg id="board" role="group" aria-label="Guitar neck"></svg>
   <div class="tools">
     <div class="seg" role="group" aria-label="Instrument"><i></i><button type="button" data-act="inst" data-v="guitar">Guitar</button><button type="button" data-act="inst" data-v="piano">Piano</button></div>
     <button type="button" id="triads" class="soft" data-act="triads" aria-pressed="false">Triads</button>
@@ -73,6 +79,8 @@
     <button type="button" id="clear" class="soft" data-act="clear"></button>
   </div>
 </section>
+
+<output id="say"></output>
 
 <div id="menu" class="glass" popover>
   <div id="songs"></div>

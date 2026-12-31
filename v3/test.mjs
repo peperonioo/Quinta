@@ -43,7 +43,7 @@ function hands(p, touch, who) {
     await at(x, y);
   };
   const cell = async (ring, pos) => { await at(...await p.evaluate(([r, k]) => { const b = document.getElementById('wheel').getBoundingClientRect(), R = r ? 307 : 428, a = (k * 30 - 90) * Math.PI / 180; return [b.left + (500 + R * Math.cos(a)) / 1000 * b.width, b.top + (500 + R * Math.sin(a)) / 1000 * b.width]; }, [ring, pos])); await p.waitForTimeout(620); };
-  const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
+  const text = s => p.locator(s).first().textContent(), bars = async () => (await p.locator('#chips li:not(.undo) .name').evaluateAll(e => e.map(x => x.firstChild.textContent))).join();
   const still = async () => { await p.waitForTimeout(120); await p.waitForFunction(() => !deck.getAnimations().some(a => a.playState === 'running'), null, { polling: 80 }); await p.waitForTimeout(80); };      // however slow the machine
   const isOpen = () => p.evaluate(() => document.body.classList.contains('sheet-open')), sheet = async want => { if (touch && await isOpen() !== want && await p.locator('#grab').isVisible()) { await tap('#grab'); await still(); } };
   const clear = async () => { await sheet(true); await tap('#clear'); await still(); };
@@ -56,7 +56,7 @@ async function flow(touch) {
   await cell(1, 0); is('Am is A minor', await text('#headline'), 'A minor'); check(who, 'names the other keys', /E minor and D minor also fit/.test(await text('#reason'))); is('the hub shows the chord', await text('#w-hub .big'), 'Am');
   await tap('#next div button:nth-child(2)'); is('D settles it on G major', await text('#headline'), 'G major'); check(who, 'and it is the only one', /The only fit/.test(await text('#reason')));
   await cell(0, 1); is('third chord', await bars(), 'Am,D,G'); await tap('#w-hub [data-q="7"]'); is('the dial changes its type', await bars(), 'Am,D,G7');
-  await tap('#chips .x'); is('the X removes it', await bars(), 'Am,D'); await cell(1, 3); is('the tooth of the lens is F♯°', await bars(), 'Am,D,F♯°'); await tap('#chips .x');
+  await tap('#chips .sel .x'); is('the X removes it', await bars(), 'Am,D'); await cell(1, 3); is('the tooth of the lens is F♯°', await bars(), 'Am,D,F♯°'); await tap('#chips .sel .x');
   await tap('#flip'); is('the relative key is one tap away', await text('#headline'), 'E minor'); await tap('#flip'); is('and one tap back', await text('#headline'), 'G major'); await tap('#flip');
   if (touch) {
     const h0 = await p.evaluate(() => deck.offsetHeight), g = await p.locator('#grab').boundingBox(), c = await p.context().newCDPSession(p), X = 195, Y = g.y + 11, send = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: X, y }] });
@@ -64,7 +64,7 @@ async function flow(touch) {
     check(who, 'the sheet follows the finger up', await isOpen() && await p.evaluate(h => deck.offsetHeight > h + 30, h0)); await sheet(false); is('and comes back to its place', await p.evaluate(() => deck.offsetHeight), h0);
   }
   await clear(); is('clear', await bars(), ''); await type('lam fa#m7 Bb'); is('three chords at once, any language', await bars(), 'Am,F♯m7,B♭');
-  await sheet(true); await p.locator('#typed').fill('xyz'); await p.locator('#typed').press('Enter'); check(who, 'nonsense is flagged and kept', await p.locator('.bad').count() === 1 && await p.locator('#typed').inputValue() === 'xyz'); await p.locator('#typed').fill('');
+  await sheet(true); await p.locator('#typed').fill('xyz'); await p.locator('#typed').press('Enter'); check(who, 'nonsense is flagged and kept', await p.locator('.bad').count() === 1 && await p.locator('#typed').inputValue() === 'xyz'); is('and named', await text('#say.on'), '“xyz” is not a chord I know'); is('for screen readers too', await p.locator('#typed').getAttribute('aria-invalid'), 'true'); await p.locator('#typed').fill('');
   await clear(); await tap('#find'); await p.waitForTimeout(600); for (const [s, f] of [[0, 1], [1, 3], [2, 3], [3, 2], [4, 1], [5, 1]]) await tap(`[data-act=fret][data-s="${s}"][data-f="${f}"]`);
   is('barre F by its notes', await text('.use'), 'Use F'); await tap('[data-act=fret][data-s="0"][data-f="3"]'); is('one note per string', await p.locator('#board circle.d').count(), 6); await tap('[data-act=fret][data-s="0"][data-f="1"]');
   await tap('.use'); await p.waitForTimeout(600); is('F goes in', await bars(), 'F'); await tap('[data-act=inst][data-v=piano]'); is('keyboard', await p.locator('[data-act=pkey]').count(), touch ? 24 : 48);
@@ -84,17 +84,62 @@ async function flow(touch) {
   check(who, 'no errors', !p.errs.length, p.errs.slice(0, 3).join(' | ')); check(who, 'nothing loaded from other sites', !p.away.length, p.away.join()); await p.context().close();
 }
 
+// Everything the audit of December 2026 found broken, one check each.
+async function audit(touch) {
+  const who = touch ? 'audit phone' : 'audit desktop', p = await open(touch ? 402 : 1280, touch ? 714 : 720, { touch }), { tap, cell, text, bars, sheet, clear, type } = hands(p, touch, who), is = (w, a, b) => check(who, w, a === b, `saw "${a}"`);
+  const chosen = () => p.evaluate(() => [...document.querySelectorAll('#chips li:not(.undo)')].findIndex(e => e.classList.contains('sel'))), chip = n => tap(`#chips li:nth-child(${n}) .name`), plays = () => p.evaluate(() => document.body.classList.contains('playing'));
+  const frets = () => p.evaluate(() => { const ys = [...document.querySelectorAll('.string')].map(e => e.getBoundingClientRect()).map(b => b.y + b.height / 2); return ys.map((y, s) => { const c = [...document.querySelectorAll('#board circle.chord')].map(e => e.getBoundingClientRect()).find(b => Math.abs(b.y + b.height / 2 - y) < 3); if (!c) return 'x'; const x = c.x + c.width / 2; return [...document.querySelectorAll(`.tap[data-s="${s}"]`)].find(t => { const r = t.getBoundingClientRect(); return x > r.left && x < r.right; }).dataset.f; }).join(' '); });
+  await type('C C F G'); is('the same chord twice is two bars', await bars(), 'C,C,F,G'); await tap('#play'); await p.waitForTimeout(200); is('a song just written plays from the top', await chosen(), 0); await tap('#chips li:nth-child(3) .name'); is('a chord touched while it plays is played', await chosen(), 2); check(who, 'without stopping', await plays()); await tap('#play'); check(who, 'stops', !await plays()); await chip(4); await tap('#play'); await p.waitForTimeout(200); await tap('#play'); is('and playing does not move your place', await chosen(), 3);
+  await chip(3); await tap('#play'); await p.waitForTimeout(200); is('from the chord you picked if you pick one', await chosen(), 2); await tap('#play');
+  await sheet(false); await chip(1); await cell(1, 0); is('a new chord goes after the one you are on', await bars(), 'C,Am,C,F,G'); is('and suggestions talk about it', (await text('#next p')), 'After Am, try');
+  await tap('#chips .sel .x'); await cell(1, 11); is('remove and tap: replaced in its place', await bars(), 'C,Dm,C,F,G'); await tap('#chips .sel .x'); is('removed', await bars(), 'C,C,F,G'); await tap('#chips .undo'); is('undo puts it back where it was', await bars(), 'C,Dm,C,F,G');
+  await tap('#w-hub [data-q="maj"]'); is('minor to major without starting again', await bars(), 'C,D,C,F,G');
+  await clear(); await type('Am C'); await sheet(false); const first = await frets(); await tap('[data-act=shape][data-d="1"]'); const second = await frets(); check(who, 'another shape', first !== second, second); await chip(1); await chip(2); is('each chord remembers its shape', await frets(), second);
+  await tap('#play'); await p.waitForTimeout(150); await tap('#play'); await chip(2); is('also after playing', await frets(), second);
+  await clear(); await type('C/E'); is('a chord with its own bass', await bars(), 'C/E'); is('is played with that bass', await frets(), '0 3 2 0 1 0'); await clear();
+  await tap('#find'); await p.waitForTimeout(600); for (const [s, f] of [[0, 3], [1, 2], [2, 0], [3, 0], [4, 0], [5, 3]]) await tap(`[data-act=fret][data-s="${s}"][data-f="${f}"]`); await tap('[data-act=fret][data-s="0"][data-f="3"]'); is('the bass you mark is the bass you get', await text('.use'), 'Use G/B'); await tap('.use'); await p.waitForTimeout(500); is('in the song too', await bars(), 'G/B');
+  await clear(); await type('Caug'); is('a type that is not on the ring joins it', await text('.type.on text'), '+'); is('always eight', await p.locator('.type').count(), 8);
+  await clear(); await type('C'); await tap('#reason button'); check(who, 'your pick is yours', /^Your pick/.test(await text('#reason'))); const ms = await p.locator('#notes button').evaluateAll(e => e.map(x => +x.dataset.m)); check(who, 'the scale climbs', ms.every((m, i) => !i || m > ms[i - 1]), ms.join());
+  await clear(); await type('Dm7 G7'); is('sevenths are answered with sevenths', await p.locator('#next b').first().textContent(), 'Cmaj7'); await clear(); await type(Array(24).fill('C').join(' ')); is('twenty-four fit', (await bars()).split(',').length, 24); await sheet(false); await cell(1, 0); check(who, 'and one more is told', /24 chords/.test(await text('#say.on')));
+  const tones = await p.evaluate(async () => { const kept = document.querySelector('#chips .sel .name'); kept.focus(); kept.click(); return document.activeElement === kept; }); check(who, 'the focus survives a redraw', tones);
+  if (!touch) {
+    await clear(); await p.locator('h2').click(); await cell(0, 0); await p.keyboard.press('Space'); check(who, 'space plays after a click on the circle', await plays()); await p.keyboard.press('Space'); await p.keyboard.type('F'); await p.keyboard.press('Enter'); is('letters go to the field after a click', await bars(), 'C,F');
+    await p.locator('h2').click(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Backspace'); is('backspace takes the chord you are on', await bars(), 'F'); await p.keyboard.press('ControlOrMeta+z'); is('and ⌘Z brings it back', await bars(), 'C,F');
+  }
+  check(who, 'no errors', !p.errs.length, p.errs.slice(0, 3).join(' | ')); await p.context().close();
+}
+
+// iPhones and Androids as they are held: with the notch above and the home bar below.
+async function phones() {
+  const jobs = [[402, 714, 0, 0], [402, 874, 62, 34], [440, 796, 0, 0], [440, 956, 62, 34], [390, 664, 0, 0], [390, 844, 47, 34], [375, 667, 20, 0], [375, 812, 50, 34], [360, 640, 0, 0], [412, 915, 30, 16], [820, 1180, 24, 20], [874, 402, 0, 20, 62]].flatMap(([w, h, t, b, l = 0]) => ['guitar', 'piano'].map(inst => async () => {
+    const who = `${w}×${h} ${t}/${b} ${inst}`, p = await open(w, h, { touch: true, state: { chords: [{ root: 9, q: 'm7' }, { root: 2, q: '7' }, { root: 0, q: 'maj7' }], sel: 2, inst } });
+    await (await p.context().newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: t, bottom: b, left: l, right: l } }); await p.reload(); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => { const B = s => document.querySelector(s).getBoundingClientRect(), lit = B('#w-on .body'), disc = B('.disc'), px = (s, by) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize) * by;
+      return { tools: B('.tools').bottom <= innerHeight && B('.tools').bottom <= B('#deck').bottom, board: B('#board').bottom <= B('.tools').top + 1, under: innerWidth > innerHeight || disc.bottom <= B('#deck').top + 1, covered: [...document.querySelectorAll('#notes small')].filter(e => { const q = e.getBoundingClientRect(); return q.bottom > lit.top + 3 && q.right > lit.left && q.left < lit.right; }).length, line: B('#reason').height < 26, type: px('.type text', disc.width / 1000), num: px('.near .nu', disc.width / 1000 * 1.1), side: document.documentElement.scrollWidth <= innerWidth }; });
+    check(who, 'neck and its controls in view without pulling', r.tools && r.board, JSON.stringify(r)); check(who, 'the circle stays off the deck', r.under); check(who, 'the lit chord covers no number', !r.covered, r.covered); check(who, 'one line under the key', r.line); check(who, 'nothing on the circle is under 11px', r.type >= 11.9 && r.num >= 11, `${r.type.toFixed(1)} ${r.num.toFixed(1)}`); check(who, 'no sideways scroll', r.side); await p.context().close();
+  }));
+  jobs.push(async () => {                  // Safari on a cold start: the bars arrive after the first drawing, and no resize event comes with them
+    const c = await browser.newContext({ viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await c.addInitScript(() => { const add = window.addEventListener; window.addEventListener = function (t, ...a) { if (t !== 'resize') add.call(this, t, ...a); }; });
+    const p = await open(402, 874, { ctx: c, state: { chords: [{ root: 0, q: 'maj' }], sel: 0 } }); await p.setViewportSize({ width: 402, height: 714 }); await p.waitForTimeout(900);
+    check('phones', 'the screen shrinks without saying so and all fits', await p.evaluate(() => document.querySelector('.disc').getBoundingClientRect().bottom <= deck.getBoundingClientRect().top + 1 && document.querySelector('.tools').getBoundingClientRect().bottom <= innerHeight)); await c.close();
+  });
+  await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); }));
+}
+
 async function songs(touch) {
   const who = touch ? 'songs phone' : 'songs desktop', p = await open(touch ? 390 : 1440, touch ? 745 : 820, { touch }), { tap, text, bars, type, clear } = hands(p, touch, who), is = (w, a, b) => check(who, w, a === b, `saw "${a}"`);
   await p.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
   await type('Em C G D'); await tap('.round'); await tap('[data-act=keep]'); is('suggests a name', await p.locator('#naming').inputValue(), 'Em C G D');
   check(who, 'the deck makes room for the keyboard', !touch || !await p.locator('#deck').isVisible()); const evil = '<img src=x onerror=alert(1)> & "La buena"'; await p.locator('#naming').fill(evil); await p.keyboard.press('Enter'); is('the name is only text', await text('.song b'), evil); check(who, 'saved once', await p.locator('[data-act=keep]').count() === 0);
   await tap('[data-act=send]'); await p.waitForTimeout(100); const url = await p.evaluate(() => navigator.clipboard.readText()); is('copies a link', url, 'https://peperonioo.github.io/Quinta/v3/#c=Em,C,G,D&t=92');
+  await p.keyboard.press('Escape'); await type('Em'); await tap('.round'); check(who, 'a change can be saved on top', /^Save changes to/.test(await text('[data-act=update]'))); await tap('[data-act=update]'); is('without a second copy', await p.locator('.song').count(), 1); is('with the new chord', await text('.song small'), 'Em C G D Em'); await p.keyboard.press('Escape'); await tap('#chips .sel .x'); await tap('.round'); await tap('[data-act=update]');
+  await tap('[data-act=rename]'); await p.locator('#naming').fill('Verse'); await p.keyboard.press('Enter'); is('renamed', await text('.song b'), 'Verse'); await tap('[data-act=rename]'); await p.locator('#naming').fill(evil); await p.keyboard.press('Enter');
   await p.keyboard.press('Escape'); await clear(); await type('Am F'); await tap('.round'); await tap('[data-act=open]'); await p.waitForTimeout(600); is('opens it', await bars(), 'Em,C,G,D');
   await tap('.round'); await tap('[data-act=back]'); await p.waitForTimeout(300); is('and there is a way back', await bars(), 'Am,F');
   await tap('[data-act=forget]'); is('deleted', await p.locator('.song').count(), 0); await tap('[data-act=unforget]'); is('undo', await p.locator('.song').count(), 1);
   await p.keyboard.press('Escape'); await p.reload(); await p.waitForTimeout(300); await tap('.round'); is('still there tomorrow', await text('.song b'), evil); await p.keyboard.press('Escape');
   await p.goto(URL3 + url.split('v3/')[1].replace('t=92', 't=120')); await p.waitForTimeout(500); is('a link opens the song', await bars(), 'Em,C,G,D'); check(who, 'with its tempo', /^120/.test(await text('#bpm'))); check(who, 'and a clean address', !p.url().includes('#c='), p.url());
+  await p.goto(URL3 + '#c=Am,F,C,G&t=92&k=C'); await p.waitForTimeout(300); is('a link carries the key you chose', await text('#headline'), 'C major'); await p.goto(URL3 + '#c=Em,C,G,D&t=120'); await p.waitForTimeout(300);
   await p.goto(URL3 + '#c=Em,%3Cscript%3E'); await p.waitForTimeout(300); is('a broken link changes nothing', await bars(), 'Em,C,G,D');
   // every chord Quinta can name survives the trip through a link
   const lost = await p.evaluate(() => { const bad = []; for (const q in Theory.Q) for (let r = 0; r < 12; r++) { const c = Theory.parse(decodeURIComponent(encodeURIComponent(Theory.rootName({ root: r, q }, null) + Theory.Q[q].suf))); if (!c || c.root !== r || c.q !== q) bad.push(r + q); } return bad; });
@@ -102,9 +147,9 @@ async function songs(touch) {
 }
 
 async function sizes() {
-  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true, triads: true };
-  const jobs = [[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long].map(state => async () => {
-    const who = `${w}×${h} ${state === long ? 'long names' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
+  const prog = { chords: [{ root: 4, q: 'min' }, { root: 0, q: 'maj' }, { root: 7, q: 'maj' }, { root: 2, q: 'maj' }], sel: 3 }, long = { chords: [{ root: 8, q: 'min' }], sel: 0, latin: true, triads: true }, many = { chords: [9, 5, 0, 7, 9, 5, 0, 7, 4, 2, 7, 0].map(root => ({ root, q: 'maj7' })), sel: 11 };
+  const jobs = [[1920, 1080], [1512, 830], [1440, 820], [1280, 720], [1024, 768], [1000, 620], [756, 830], [900, 950], [590, 800], [820, 1180, 1], [844, 390, 1], [440, 956, 1], [402, 874, 1], [402, 715, 1], [390, 664, 1], [375, 620, 1], [360, 640, 1]].flatMap(([w, h, touch]) => [null, prog, long, ...(w >= 1000 ? [many] : [])].map(state => async () => {
+    const who = `${w}×${h} ${state === long ? 'long names' : state === many ? 'twelve chords' : state ? 'playing' : 'start'}`, p = await open(w, h, { touch: !!touch, state });
     if (state === long) { await p.addStyleTag({ content: `:root { --ui: 'Quinta Signs', Verdana, 'DejaVu Sans' !important; }` }); await p.evaluate(() => dispatchEvent(new Event('resize'))); await p.waitForTimeout(700); }      // a typeface wider than Apple's, as on some Androids and on GitHub
     const r = await p.evaluate(() => {
       const box = s => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; }, d = box('#deck'), over = [];
@@ -116,10 +161,11 @@ async function sizes() {
       if (f && (f.right > innerWidth || f.left < 0)) over.push('relative key off screen');
       const row = [...document.querySelectorAll('.line, .more > *, .tools > *')].filter(e => e.getClientRects().length && getComputedStyle(e.closest('.more') || e).visibility !== 'hidden' && !(innerWidth < 1000 && e.closest('.more'))), words = [...document.querySelectorAll('.tools :is(button, output)')].filter(e => e.scrollWidth > e.clientWidth + 1);
       row.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.right > d.right - 8 || r.left < d.left + 8) over.push((a.id || a.className) + ' out of the deck'); row.slice(i + 1).forEach(b => { if (hit(r, b.getBoundingClientRect())) over.push(`${a.id || a.className} on ${b.id || b.className}`); }); });
-      words.forEach(e => over.push('words cut: ' + e.textContent)); const field = box('.more .field'); if (innerWidth >= 1000 && field && field.width < 110) over.push('no room to type: ' + Math.round(field.width));
-      return { over, flip: !!f, lines: Math.round(document.querySelector('#reason').getBoundingClientRect().height / 19), side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
+      words.forEach(e => over.push('words cut: ' + e.textContent)); const field = box('.more .field'); if (innerWidth >= 1000 && field && field.width < 148) over.push('no room to type: ' + Math.round(field.width));
+      return { over, all: ['.tempo', '#find', '#clear', '#triads'].every(s => box(s)), flip: !!f, lines: Math.round(document.querySelector('#reason').getBoundingClientRect().height / 19), side: document.documentElement.scrollWidth > innerWidth, neck: b ? b.bottom <= innerHeight + 1 : null, under: innerHeight - (document.querySelector('.field')?.getBoundingClientRect().bottom ?? 0), low: innerHeight - Math.max(...[...document.querySelectorAll('#board .d')].map(e => e.getBoundingClientRect().bottom)) };
     });
     check(who, 'nothing on top of anything', !r.over.length, r.over.join()); check(who, 'no sideways scroll', !r.side); check(who, 'relative key only with an answer', r.flip === !!state);
+    if (state && w >= 1000) check(who, 'tempo and find by notes are there', r.all);
     if (state && !touch && w >= 1000) check(who, 'the Dock does not cover the last string', r.low >= 60, Math.round(r.low) + 'px');
     if (!state && !touch && w >= 600) check(who, 'the Dock does not cover the field', r.under >= 72, Math.round(r.under) + 'px');
     if (state && touch && w < 600) check(who, 'the sentence takes one line', r.lines === 1, r.lines);
@@ -186,8 +232,10 @@ async function update() {                 // a new version arrives while the app
 }
 
 const start = Date.now(), run = async (n, f) => { try { await f(); } catch (e) { failed.push(`${n}: ${e.message}`); console.log('  FAIL', n, e.message.split('\n')[0]); } };
-const parts = { desktop: () => flow(false), phone: () => flow(true), songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound, offline, update }, only = process.argv.slice(2);
+const parts = { desktop: () => flow(false), phone: () => flow(true), audit: () => audit(false), 'audit phone': () => audit(true), phones, songs: () => songs(false), 'songs phone': () => songs(true), sizes, typing, sound, offline, update }, only = process.argv.slice(2);
 const wanted = n => !only.length || only.includes(n);
-await Promise.all(Object.entries(parts).filter(([n]) => n !== 'update' && wanted(n)).map(([n, f]) => run(n, f)));
+const LAST = ['sizes', 'phones', 'update'];               // these fill the machine by themselves
+await Promise.all(Object.entries(parts).filter(([n]) => !LAST.includes(n) && wanted(n)).map(([n, f]) => run(n, f)));
+for (const n of ['sizes', 'phones']) if (wanted(n)) await run(n, parts[n]);
 if (wanted('update')) await run('update', update);          // alone: it is all about who arrives first, and a crowded machine would decide it
 await Promise.race([browser.close(), new Promise(r => setTimeout(r, 5000))]); srv.close(); console.log(`Quinta 3: ${ok} passed, ${failed.length} failed, ${Math.round((Date.now() - start) / 1000)} s`); process.exit(failed.length ? 1 : 0);

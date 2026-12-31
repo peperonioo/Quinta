@@ -18,6 +18,18 @@ const flips = [...Object.keys(KEYS), 'G A D F', 'C E7 Am', 'C Fm', 'G F# Bb', 'C
 for (const f of flips) { const c = typeof f === 'string' ? f.split(' ').map(T.parse) : f, a = T.read(c); if (a.blues) continue;
   const b = T.read(c, { k: a.k, minor: !a.minor }), back = T.read(c, { k: a.k, minor: a.minor }), id = typeof f === 'string' ? f : T.chordName(f[0]);
   eq(id + ' flips', `${b.k} ${b.minor}`, `${a.k} ${!a.minor}`); eq(id + ' flips back', `${back.k} ${back.minor}`, `${a.k} ${a.minor}`); eq(id + ' keeps its options', b.windows.length, a.windows.length); }
+// What people type: every spelling lands on the chord they mean, and what is not a chord is refused.
+for (const [t, want] of Object.entries({ C11: 'C9sus4', C13: 'C13', Cm11: 'Cm11', 'C7#11': 'C7♯11', 'C7#5': 'C+7', Cma7: 'Cmaj7', Cmi7: 'Cm7', C2: 'Cadd9', Hm: 'Bm', H7: 'B7', 'C6/9': 'C6/9', 'C/E': 'C/E', 'D/F#': 'D/F♯', 'Cm/Eb': 'Cm/E♭', 'C/Bb': 'C/B♭', 'sol/si': 'G/B', 'Fa#m7/Mi': 'F♯m7/E', 'C/C': 'C', 'Ab/Gb': 'A♭/G♭' })) eq('typed ' + t, T.parse(t) && T.chordName(T.parse(t), null), want);
+for (const t of ['Xyz', 'C/X', 'C/E/G', '/E', 'hello', 'Cxx', '%']) eq('refused ' + t, T.parse(t), null);
+// Sevenths call for sevenths, triads for triads.
+{ const go = s => { const [a, c] = read(s); return T.next(c, a).map(n => T.chordName(n, a)).join(' '); };
+  eq('jazz stays jazz', go('Dm7 G7'), 'Cmaj7 Am7 Fmaj7'); eq('pop stays pop', go('C G Am'), 'F Dm G'); eq('add9 is still pop', go('Cadd9 G'), 'C Am F'); eq('dominant of a minor key', go('Am7 Fmaj7'), 'G7 E7 Cmaj7'); }
+// Slash chords: the bass is the lowest note, the rest of the chord is all there, and a hand can hold it.
+{ let n = 0; for (let root = 0; root < 12; root++) for (const q of ['maj', 'min', '7', 'm7', 'maj7']) for (let bass = 0; bass < 12; bass++) { if (bass === root) continue; const ch = { root, q, bass }, v = S.voicings(ch);
+    v.forEach(fr => { const m = S.midis(fr), f = fr.filter(x => x); if (T.pc(Math.min(...m)) !== bass) return; n++; if (!m.map(T.pc).every(p => p === bass || T.pcs(ch).includes(p)) || Math.max(...f) - Math.min(...f) > 4) eq('slash shape', T.chordName(ch) + ' ' + fr.join(), ''); });
+    if ((T.pcs(ch).includes(bass)) && T.pc(Math.min(...S.midis(v[0]))) !== bass) eq('inversion has its bass', T.chordName(ch), ''); }
+  eq('slash shapes checked', n > 1000, true);
+  for (const [t, want] of Object.entries({ 'C/E': '0,3,2,0,1,0', 'G/B': ',2,0,0,0,3', 'D/F#': '2,,0,2,3,2', 'Am/G': '3,0,2,2,1,0', 'C/G': '3,3,2,0,1,0', 'F/C': ',3,3,2,1,1' })) eq(t, S.voicings(T.parse(t))[0].join(), want); }
 let shapes = 0;
 for (let root = 0; root < 12; root++) for (const q of Object.keys(T.Q)) {
   const v = S.voicings({ root, q }), want = new Set(T.pcs({ root, q }));

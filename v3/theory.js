@@ -40,9 +40,12 @@ const Theory = (() => {
     sus2: { iv: [0, 2, 7], suf: 'sus2' },      sus4: { iv: [0, 5, 7], suf: 'sus4' },
     '7sus4': { iv: [0, 5, 7, 10], suf: '7sus4' }, aug7: { iv: [0, 4, 8, 10], suf: '+7' },
     '7b9':{ iv: [0, 4, 7, 10, 1], suf: '7♭9' },'7#9':{ iv: [0, 4, 7, 10, 3], suf: '7♯9' },
-    '5':  { iv: [0, 7], suf: '5' },
+    '13': { iv: [0, 4, 7, 10, 9], suf: '13' }, maj13:{ iv: [0, 4, 7, 11, 9], suf: 'maj13' },
+    m11:  { iv: [0, 3, 7, 10, 5], suf: 'm11' },'9sus4':{ iv: [0, 5, 7, 10, 2], suf: '9sus4' },
+    '7#11':{ iv: [0, 4, 7, 10, 6], suf: '7♯11' },'maj7#11':{ iv: [0, 4, 7, 11, 6], suf: 'maj7♯11' },
+    '7b5':{ iv: [0, 4, 6, 10], suf: '7♭5' },   '5':  { iv: [0, 7], suf: '5' },
   };
-  const DOM = new Set(['7', '9', '7sus4', 'aug7', '7b9', '7#9']);
+  const DOM = new Set(['7', '9', '13', '7sus4', '9sus4', 'aug7', '7b5', '7b9', '7#9', '7#11']);
   const family = q => {
     const iv = Q[q].iv;
     if (iv.includes(6) && iv.includes(3)) return 'dim';
@@ -53,7 +56,7 @@ const Theory = (() => {
 
   // Letter distance of each interval, so a third is always written as a third.
   const STEP = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
-  const stepOf = (q, i) => (q === 'dim7' && i === 9 ? 6 : q === '7#9' && i === 3 ? 1 : STEP[i]);
+  const stepOf = (q, i) => (q === 'dim7' && i === 9 ? 6 : q === '7#9' && i === 3 ? 1 : i === 6 && Q[q].iv.includes(7) ? 3 : STEP[i]);
 
   const MAJOR = [0, 2, 4, 5, 7, 9, 11];
   function scale(k, from = MAJ[k]) {               // seven notes, from the major tonic
@@ -175,7 +178,9 @@ const Theory = (() => {
     if (r.type === 'borrowed') { const i = pc(ch.root - t.pc); return spell(t.letter + STEP[i === 8 ? 9 : i], ch.root); }
     return fallback;
   }
-  const chordName = (ch, ans) => rootName(ch, ans) + Q[ch.q].suf;
+  // The note under a slash chord: C/E, D/F♯. Spelled as part of the chord, then of the key.
+  const bassName = (ch, ans) => (tones(ch, ans).find(t => t.pc === ch.bass) || ans?.scale.find(n => n.pc === ch.bass) || { name: (/♭/.test(rootName(ch, ans)) ? ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'] : MAJ.map((_, i) => MAJ[(i * 7) % 12]))[ch.bass] }).name;
+  const chordName = (ch, ans) => rootName(ch, ans) + Q[ch.q].suf + (ch.bass === undefined ? '' : '/' + bassName(ch, ans));
   function tones(ch, ans) {
     const r = readNote(rootName(ch, ans));
     return Q[ch.q].iv.map(i => ({ pc: pc(ch.root + i), letter: (r.letter + stepOf(ch.q, i)) % 7, name: spell(r.letter + stepOf(ch.q, i), ch.root + i) }));
@@ -237,7 +242,15 @@ const Theory = (() => {
     8: [[10, 'maj', 'climbs towards home'], [7, 'maj', 'closes it, flamenco style'], [3, 'maj', 'falls a fifth']],
     10: [[0, 'min', 'comes home'], [8, 'maj', 'keeps falling'], [3, 'maj', 'falls a fifth']],
   };
+  const RICH = /7|9|11|13|^m?6/, PLAIN = /add9|^69$/;
   function next(chords, ans) {
+    const row = moves(chords, ans);
+    if (ans.blues || chords.filter(c => RICH.test(c.q) && !PLAIN.test(c.q)).length * 2 < chords.length) return row;
+    // Somebody playing sevenths gets sevenths: major on its own home, dominant everywhere it pulls.
+    const has = p => ans.scale.some(n => n.pc === pc(p));
+    return row.map(n => ({ ...n, q: n.q === 'min' ? 'm7' : n.root !== pc(ans.tonic + 7) && has(n.root + 11) ? 'maj7' : '7' }));
+  }
+  function moves(chords, ans) {
     const last = chords[chords.length - 1], t = ans.tonic;
     if (ans.blues) {
       const d = pc(last.root - t), go = { 0: [5, 7], 5: [0, 7], 7: [5, 0] }[d];
@@ -257,19 +270,26 @@ const Theory = (() => {
   // "Am7", "f#m", "Bb", "lam", "Do#m7", "sib"
   const LATIN = [['sol', 'G'], ['do', 'C'], ['re', 'D'], ['mi', 'E'], ['fa', 'F'], ['la', 'A'], ['si', 'B']];
   const ALIAS = { '': 'maj', M: 'maj', maj: 'maj', mayor: 'maj', m: 'min', min: 'min', '-': 'min', menor: 'min', '°': 'dim', o: 'dim', dim: 'dim', '+': 'aug', aug: 'aug',
+    major: 'maj', minor: 'min', ma: 'maj', mi: 'min', '2': 'add9', add2: 'add9', '11': '9sus4', '9sus4': '9sus4', '9sus': '9sus4', '13': '13', maj13: 'maj13', M13: 'maj13', m11: 'm11', min11: 'm11', '-11': 'm11',
+    '7#11': '7#11', 'maj7#11': 'maj7#11', 'M7#11': 'maj7#11', '7b5': '7b5', '7#5': 'aug7', ma7: 'maj7', '△': 'maj7', '△7': 'maj7', mi7: 'm7', '-7b5': 'm7b5', min7b5: 'm7b5', mi7b5: 'm7b5',
     '7': '7', maj7: 'maj7', M7: 'maj7', 'Δ': 'maj7', 'Δ7': 'maj7', m7: 'm7', min7: 'm7', '-7': 'm7', m7b5: 'm7b5', 'ø': 'm7b5', 'ø7': 'm7b5', '°7': 'dim7', dim7: 'dim7', o7: 'dim7',
     mmaj7: 'mM7', mM7: 'mM7', '6': '6', m6: 'm6', '9': '9', maj9: 'maj9', M9: 'maj9', m9: 'm9', add9: 'add9', madd9: 'madd9', '69': '69', '6/9': '69',
     sus: 'sus4', sus4: 'sus4', sus2: 'sus2', '7sus4': '7sus4', '7sus': '7sus4', aug7: 'aug7', '+7': 'aug7', '7b9': '7b9', '7#9': '7#9', '5': '5' };
   function parse(text) {
     let s = text.trim().replace(/♯/g, '#').replace(/♭/g, 'b').replace(/\s+/g, '');
     if (!s) return null;
+    const under = s.match(/^(.+)\/(do|re|mi|fa|sol|la|si|[a-h])(#|b)?$/i);       // C/E, Fa/La: the note in the bass
+    if (under) {
+      const ch = parse(under[1]), b = parse(under[2] + (under[3] || ''));
+      return ch && b && ch.bass === undefined ? (b.root === ch.root ? ch : { ...ch, bass: b.root }) : null;
+    }
+    s = s.replace(/^[Hh](?!#|b)/, 'B');            // B in German and Nordic songbooks
     const low = s.toLowerCase();
     const tryRoot = (letter, rest) => {
       let p = NATURAL[LETTERS.indexOf(letter)];
       const m = rest.match(/^(#|b)/);
       if (m) { p += m[1] === '#' ? 1 : -1; rest = rest.slice(1); }
       rest = rest.replace(/[()]/g, '').replace(/^Maj/, 'maj').replace(/^(MI|Mi)(?=N|n|$)/, 'mi');
-      if (!/^[69]/.test(rest)) rest = rest.replace(/\/.*$/, '');     // slash bass: the key does not care
       const q = Object.hasOwn(ALIAS, rest) ? ALIAS[rest] : ALIAS[rest.toLowerCase()];
       return q ? { root: pc(p), q, ...(m && m[1] === 'b' ? { flat: true } : {}) } : null;
     };
@@ -279,8 +299,8 @@ const Theory = (() => {
   }
 
   // Name a handful of fretted notes. Exact match on pitch classes; the bass breaks ties.
-  const NAMER = ['maj', 'min', 'dim', 'aug', 'sus2', 'sus4', '7', 'maj7', 'm7', '6', 'm6', 'mM7', 'dim7', 'm7b5', 'add9', 'madd9', '7sus4', 'aug7', '9', 'maj9', 'm9', '69', '7b9', '7#9', '5'];
-  const SHELL = [['maj', [0, 4]], ['min', [0, 3]], ['7', [0, 4, 10]], ['maj7', [0, 4, 11]], ['m7', [0, 3, 10]], ['mM7', [0, 3, 11]], ['9', [0, 2, 4, 10]], ['m9', [0, 2, 3, 10]], ['maj9', [0, 2, 4, 11]], ['7#9', [0, 3, 4, 10]]];
+  const NAMER = ['maj', 'min', 'dim', 'aug', 'sus2', 'sus4', '7', 'maj7', 'm7', '6', 'm6', 'mM7', 'dim7', 'm7b5', 'add9', 'madd9', '7sus4', 'aug7', '9', 'maj9', 'm9', '69', '7b9', '7#9', '13', 'maj13', 'm11', '9sus4', '7#11', 'maj7#11', '7b5', '5'];
+  const SHELL = [['maj', [0, 4]], ['min', [0, 3]], ['7', [0, 4, 10]], ['maj7', [0, 4, 11]], ['m7', [0, 3, 10]], ['mM7', [0, 3, 11]], ['9', [0, 2, 4, 10]], ['m9', [0, 2, 3, 10]], ['maj9', [0, 2, 4, 11]], ['7#9', [0, 3, 4, 10]], ['13', [0, 4, 9, 10]], ['maj13', [0, 4, 9, 11]], ['m11', [0, 3, 5, 10]], ['maj7#11', [0, 4, 6, 11]]];
   function identify(midis) {
     const set = new Set(midis.map(pc));
     if (set.size < 2) return [];
@@ -292,6 +312,6 @@ const Theory = (() => {
     return out.sort((a, b) => a.rank - b.rank);
   }
 
-  return { pc, spell, readNote, MAJ, MIN, posMaj, posMin, Q, DOM, family, pcs, SCALES, SETS, tonicOf, relate, read, rootName, chordName, tones, scaleOver, scaleFor, numeral, modeOver, tieBreak, next, parse, identify };
+  return { pc, spell, readNote, MAJ, MIN, posMaj, posMin, Q, DOM, family, pcs, SCALES, SETS, tonicOf, relate, read, rootName, bassName, chordName, tones, scaleOver, scaleFor, numeral, modeOver, tieBreak, next, parse, identify };
 })();
 if (typeof module !== 'undefined') module.exports = Theory;
